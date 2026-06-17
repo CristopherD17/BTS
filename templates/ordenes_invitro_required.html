@@ -1,0 +1,259 @@
+{% extends 'layout.html' %}
+{% block title %}Invitro Required{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h3 class="m-0 text-light">
+        <i class="fa-solid fa-vial-circle-check me-2 text-danger"></i>
+        Órdenes con Invitro Required
+      </h3>
+      <div class="text-secondary small">
+        Listado de unidades que requieren prueba de Invitro
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-2 mb-3 align-items-end">
+    <div class="col-12 col-lg">
+      <form method="GET" action="{{ url_for('ordenes_invitro_required') }}" class="row g-2">
+        {% if origen %}
+          <input type="hidden" name="origen" value="{{ origen }}">
+        {% endif %}
+
+        <div class="col-12 col-md-6 col-lg-5">
+          <label class="form-label mb-1">Rastrear orden</label>
+          <input type="text"
+                 name="orden_buscada"
+                 class="form-control"
+                 placeholder="Ej. 123456"
+                 value="{{ orden_buscada or '' }}">
+        </div>
+
+        <div class="col-12 col-md-auto d-flex align-items-end">
+          <button type="submit" class="btn btn-outline-info w-100">
+            <i class="fa-solid fa-magnifying-glass-location me-2"></i>Rastrear
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div class="col-12 col-lg-auto">
+      <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
+        <a class="btn btn-outline-success" href="{{ url_for('exportar_invitro_required_excel') }}">
+          <i class="fa-solid fa-file-excel me-2"></i>Exportar a Excel
+        </a>
+
+        <a class="btn btn-outline-light"
+           href="{{ url_for('ver_paso', nombre_paso=origen if origen else PASO_ALEACION) }}">
+          <i class="fa-solid fa-arrow-left me-2"></i>Volver
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {% if unidades and unidades|length > 0 %}
+    <div class="row g-3">
+      {% for u in unidades %}
+
+      {% set es_orden_buscada = orden_buscada and (u.numero_orden|string == orden_buscada|string) %}
+
+      {% set invitro_res = (u.get('invitro_resultado') or '')|upper %}
+      {% if invitro_res == 'PASS' %}
+        {% set border_class = 'border-success' %}
+        {% set badge_class = 'bg-success' %}
+        {% set badge_text = 'Invitro Test Performed' %}
+      {% elif invitro_res == 'FAIL' %}
+        {% set border_class = 'border-danger' %}
+        {% set badge_class = 'bg-danger' %}
+        {% set badge_text = 'Invitro Test Performed' %}
+      {% else %}
+        {% set border_class = 'border-danger' %}
+        {% set badge_class = 'bg-danger' %}
+        {% set badge_text = 'Invitro Required' %}
+      {% endif %}
+
+      <div class="col-12 col-lg-6">
+        <div
+          {% if es_orden_buscada %}id="orden-rastreada"{% endif %}
+          class="card bg-dark text-light {{ border_class }} shadow h-100 {% if es_orden_buscada %}border-warning border-3 orden-destacada{% endif %}">
+
+          <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+              <div class="fw-bold">
+                Unidad #{{ u.id }}
+              </div>
+              <div class="small text-secondary">
+                Lote {{ u.numero_lote }} • Orden {{ u.numero_orden }}
+              </div>
+
+              {% if es_orden_buscada %}
+              <div class="small text-warning fw-bold mt-1">
+                <i class="fa-solid fa-magnifying-glass-location me-1"></i>Orden rastreada
+              </div>
+              {% endif %}
+            </div>
+
+            <span class="badge {{ badge_class }} fs-6">
+              {{ badge_text }}
+            </span>
+          </div>
+
+          <div class="card-body">
+
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <span class="badge bg-secondary">Paso actual: {{ PASO_LABELS.get(u.paso_actual, u.paso_actual) }}</span>
+              <span class="badge bg-secondary">Turno: {{ u.turno or '—' }}</span>
+              <span class="badge bg-secondary">Bines: {{ u.cantidad_bines if u.cantidad_bines is not none else '—' }}</span>
+              <span class="badge bg-secondary">Familia: {{ u.familia or '—' }}</span>
+              <span class="badge bg-secondary">Empaque: {{ u.empaque or '—' }}</span>
+              <span class="badge bg-secondary">Size: {{ u.size or '—' }}</span>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-12 col-md-6">
+                <div class="small text-secondary">Usuario</div>
+                <div class="fw-semibold">{{ u.usuario or '—' }}</div>
+              </div>
+              <div class="col-12 col-md-6">
+                <div class="small text-secondary">Fecha de registro</div>
+                <div class="fw-semibold">{{ u.fecha_registro|smart_dt if u.fecha_registro else '—' }}</div>
+              </div>
+            </div>
+
+            {% if u.get('invitro_resultado') %}
+            <div class="card bg-black bg-opacity-25 border border-secondary mb-3">
+              <div class="card-body py-3">
+                <div class="d-flex align-items-center mb-2">
+                  <i class="fa-solid fa-flask-vial me-2 text-info"></i>
+                  <span class="fw-semibold text-info">Resultado de prueba Invitro</span>
+                </div>
+
+                <div class="row g-2">
+                  <div class="col-12 col-md-4">
+                    <div class="small text-secondary">Resultado</div>
+                    <div class="fw-semibold">
+                      {% if (u.invitro_resultado or '')|upper == 'PASS' %}
+                        <span class="badge bg-success fs-6">PASS</span>
+                      {% elif (u.invitro_resultado or '')|upper == 'FAIL' %}
+                        <span class="badge bg-danger fs-6">FAIL</span>
+                      {% else %}
+                        {{ u.invitro_resultado }}
+                      {% endif %}
+                    </div>
+                  </div>
+
+                  <div class="col-12 col-md-4">
+                    <div class="small text-secondary">Registrado por</div>
+                    <div class="fw-semibold">{{ u.invitro_resultado_por or '—' }}</div>
+                  </div>
+
+                  <div class="col-12 col-md-4">
+                    <div class="small text-secondary">Fecha</div>
+                    <div class="fw-semibold">
+                      {{ u.invitro_resultado_fecha|smart_dt if u.invitro_resultado_fecha else '—' }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            {% endif %}
+
+          </div>
+
+          <div class="card-footer">
+            <div class="d-flex flex-column gap-2">
+
+              <div class="d-flex justify-content-start">
+                <a class="btn btn-sm btn-outline-info"
+                   href="{{ url_for('ver_historial', id_unidad=u.id) }}">
+                  <i class="fa-regular fa-clock me-1"></i>Historial
+                </a>
+              </div>
+
+              {% if not u.get('invitro_resultado') %}
+                {% if nivel_logueado in ['Supervisor', 'Administrador'] %}
+                <div class="d-flex flex-wrap gap-2">
+
+                  <form method="POST"
+                        action="{{ url_for('registrar_resultado_invitro', id_unidad=u.id) }}"
+                        onsubmit="return confirm('¿Marcar prueba de Invitro como PASS para la unidad #{{ u.id }}?');">
+                    <input type="hidden" name="resultado" value="PASS">
+                    <button type="submit" class="btn btn-sm btn-outline-success">
+                      <i class="fa-solid fa-circle-check me-1"></i>Invitro PASS
+                    </button>
+                  </form>
+
+                  <form method="POST"
+                        action="{{ url_for('registrar_resultado_invitro', id_unidad=u.id) }}"
+                        onsubmit="return confirm('¿Marcar prueba de Invitro como FAIL para la unidad #{{ u.id }}?');">
+                    <input type="hidden" name="resultado" value="FAIL">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                      <i class="fa-solid fa-circle-xmark me-1"></i>Invitro FAIL
+                    </button>
+                  </form>
+
+                </div>
+                {% else %}
+                <div class="small text-secondary">
+                  Solo Supervisor o Administrador puede registrar el resultado.
+                </div>
+                {% endif %}
+              {% else %}
+                <div class="small text-secondary">
+                  Resultado de Invitro ya registrado.
+                </div>
+              {% endif %}
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="alert alert-secondary">
+      No hay órdenes con prueba de Invitro pendiente.
+    </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.addEventListener("load", function () {
+    const card = document.getElementById("orden-rastreada");
+    if (card) {
+      setTimeout(() => {
+        card.scrollIntoView({
+          behavior: "smooth",
+          block: "center"
+        });
+
+        card.classList.remove("orden-destacada");
+        void card.offsetWidth;
+        card.classList.add("orden-destacada");
+      }, 250);
+    }
+  });
+</script>
+{% endblock %}
+
+{% block head %}
+<style>
+  .orden-destacada {
+    box-shadow: 0 0 0 2px rgba(255, 193, 7, 0.35), 0 0 18px rgba(255, 193, 7, 0.25) !important;
+    animation: pulseOrden 1.4s ease-in-out 3;
+  }
+
+  @keyframes pulseOrden {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.015); }
+    100% { transform: scale(1); }
+  }
+</style>
+{% endblock %}

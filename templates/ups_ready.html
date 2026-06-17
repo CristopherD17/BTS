@@ -1,0 +1,554 @@
+{% extends 'layout.html' %}
+{% block title %}UPS - Unidad #{{ unidad.id }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <!-- Encabezado -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="text-light m-0">
+      <i class="fa-solid fa-bolt me-2"></i>
+      UPS – Unidad #{{ unidad.id }}
+    </h3>
+
+    <a href="{{ url_for('ver_paso', nombre_paso='UPS') }}" class="btn btn-outline-light btn-sm">
+      <i class="fa-solid fa-arrow-left me-1"></i>Volver a UPS
+    </a>
+  </div>
+
+  <!-- Datos unidad -->
+  <div class="card bg-dark text-light shadow border border-secondary mb-3">
+    <div class="card-body">
+      <div class="row g-3 text-center text-md-start">
+        <div class="col-12 col-md-4">
+          <div class="text-secondary">Lote</div>
+          <div class="fs-5 fw-bold">{{ unidad.numero_lote }}</div>
+        </div>
+        <div class="col-12 col-md-4">
+          <div class="text-secondary">Orden</div>
+          <div class="fs-5 fw-bold">{{ unidad.numero_orden }}</div>
+        </div>
+        <div class="col-12 col-md-4">
+          <div class="text-secondary">Bines declarados</div>
+          <div class="fs-5 fw-bold">{{ unidad.cantidad_bines }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Progreso -->
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h5 class="text-light m-0">
+      <i class="fa-solid fa-list-check me-2"></i>Progreso de Bines
+    </h5>
+    <span id="counterProcesados" class="badge bg-info text-dark">
+      {{ procesados }} / {{ total }}
+    </span>
+  </div>
+
+  {% if faltan > 0 %}
+    <div id="alertFaltan" class="alert alert-warning">
+      <b>Faltan {{ faltan }} bin(es)</b> por procesar para completar la orden.
+    </div>
+  {% else %}
+    <div id="alertFaltan" class="alert alert-success">
+      <b>Todos los bines fueron procesados.</b> Ya puedes finalizar la orden UPS.
+    </div>
+  {% endif %}
+
+  <div id="msg" class="alert alert-dark d-none"></div>
+
+  <!-- TC22R -->
+  <div class="card bg-dark text-light border border-secondary mb-3">
+    <div class="card-body">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <label class="form-label fw-bold">Lectura TC22R</label>
+          <div class="small text-secondary">
+            La lectura inicia automáticamente al entrar a esta pantalla. Escanea un bin para iniciarlo y vuelve a escanear el mismo bin para finalizarlo.
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+          <button id="btnRestartTc22r" type="button" class="btn btn-outline-info btn-lg">
+            <i class="fa-solid fa-rotate-right me-2"></i>Reiniciar lectura
+          </button>
+
+          {% if session.get('nivel') == 'Administrador' %}
+          <button id="btnToggleManual" type="button" class="btn btn-outline-warning btn-lg">
+            <i class="fa-solid fa-keyboard me-2"></i>Ingreso manual
+          </button>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="mt-3 d-flex flex-wrap gap-2 align-items-center">
+        <span id="tc22rEstado" class="badge bg-secondary">Iniciando...</span>
+        <span id="tc22rTotal" class="badge bg-info text-dark">0 lecturas</span>
+      </div>
+
+      <div class="mt-3">
+        <div class="small text-secondary">Último tag leído:</div>
+        <div id="tc22rUltimoTag" class="fw-bold text-info">—</div>
+      </div>
+
+      <div class="mt-3">
+        <div class="small text-secondary mb-2">Lecturas recibidas:</div>
+        <div id="tc22rEventos" class="d-flex flex-wrap gap-2">
+          <span class="text-secondary">Esperando lectura del TC22R...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ingreso manual solo admin -->
+  {% if session.get('nivel') == 'Administrador' %}
+  <div id="manualBlock" class="card bg-dark text-light border border-secondary mb-3 d-none">
+    <div class="card-body">
+      <label class="form-label">Ingreso manual (solo Administrador)</label>
+      <input id="scanManual"
+             class="form-control form-control-lg"
+             placeholder="Escribe o pega el código del bin..."
+             autofocus>
+      <small class="text-secondary">
+        Este modo es solo de respaldo. El flujo principal usa el lector TC22R.
+      </small>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Tabla de bines -->
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle text-center">
+      <thead>
+        <tr>
+          <th>BIN</th>
+          <th>Estado</th>
+          <th>Inicio</th>
+          <th>Fin</th>
+          <th>Duración</th>
+          <th>Resultado</th>
+          <th>Motivo</th>
+          <th>Acción</th>
+        </tr>
+      </thead>
+
+      <tbody id="tablaBinesBody">
+        {% if bines and bines|length > 0 %}
+          {% for b in bines %}
+          <tr data-bin="{{ b.codigo_bin }}">
+
+            <td class="fw-bold text-info">
+              {{ b.codigo_bin }}
+            </td>
+
+            <td class="col-estado">
+              {% if b.estado == "PENDIENTE" %}
+                <span class="badge bg-secondary">Pendiente</span>
+              {% elif b.estado == "EN_PROCESO" %}
+                <span class="badge bg-warning text-dark">En curso</span>
+              {% elif b.estado == "FINALIZADO" %}
+                <span class="badge bg-success">Finalizado</span>
+              {% else %}
+                <span class="badge bg-secondary">—</span>
+              {% endif %}
+            </td>
+
+            <td class="col-inicio" data-inicio="{{ b.inicio_utc or '' }}">
+              {% if b.inicio_utc %}
+                {{ b.inicio_utc|pretty_dt }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+
+            <td class="col-fin">
+              {% if b.fin_utc %}
+                {{ b.fin_utc|pretty_dt }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+
+            <td class="col-duracion">
+              {% if b.estado == "EN_PROCESO" and b.inicio_utc %}
+                <span class="fw-bold text-info timer-ups-bin"
+                      data-start="{{ b.inicio_utc }}">
+                  00:00:00
+                </span>
+              {% elif b.duracion %}
+                <span class="fw-bold text-info">{{ b.duracion }}</span>
+              {% else %}
+                —
+              {% endif %}
+            </td>
+
+            <td class="col-resultado">
+              {% set r = (b.resultado or '')|string|trim|lower %}
+              {% if r == 'pass' %}
+                <span class="badge bg-success">PASS</span>
+              {% elif r == 'fail' %}
+                <span class="badge bg-danger">FAIL</span>
+              {% else %}
+                —
+              {% endif %}
+            </td>
+
+            <td class="col-motivo text-start small">
+              {% if b.motivo %}
+                <span class="text-warning">{{ b.motivo }}</span>
+              {% else %}
+                —
+              {% endif %}
+            </td>
+
+            <td class="col-accion">
+              {% if b.estado == "EN_PROCESO" %}
+                <form method="POST"
+                      action="{{ url_for('ups_abort_bin', id_unidad=unidad.id) }}"
+                      onsubmit="return confirm('¿Abortar BIN {{ b.codigo_bin }}?');">
+                  <input type="hidden" name="codigo_bin" value="{{ b.codigo_bin }}">
+                  <button type="submit" class="btn btn-outline-danger btn-sm">
+                    <i class="fa-solid fa-xmark me-1"></i>Abortar
+                  </button>
+                </form>
+              {% else %}
+                —
+              {% endif %}
+            </td>
+
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="8" class="text-secondary">
+              No hay bines asignados a esta unidad.
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Finalizar orden -->
+  <div class="mt-4 d-flex justify-content-end">
+    {% if faltan == 0 and total > 0 %}
+      <form method="POST"
+            action="{{ url_for('ups_finish_orden', id_unidad=unidad.id) }}">
+        <button id="btnFinalizarUPS" type="submit" class="btn btn-success btn-lg">
+          <i class="fa-solid fa-check me-2"></i>Finalizar Orden UPS
+        </button>
+      </form>
+    {% else %}
+      <button id="btnFinalizarUPS" class="btn btn-outline-secondary btn-lg" disabled>
+        <i class="fa-solid fa-lock me-2"></i>No se puede finalizar aún
+      </button>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  const unidadId        = {{ unidad.id|tojson }};
+  const totalBins       = {{ total|int }};
+  const msg             = document.getElementById("msg");
+  const counter         = document.getElementById("counterProcesados");
+  const alertFaltan     = document.getElementById("alertFaltan");
+  const tablaBody       = document.getElementById("tablaBinesBody");
+  const btnFinalizarUPS = document.getElementById("btnFinalizarUPS");
+
+  const btnRestartTc22r = document.getElementById("btnRestartTc22r");
+  const tc22rEstado     = document.getElementById("tc22rEstado");
+  const tc22rTotal      = document.getElementById("tc22rTotal");
+  const tc22rUltimo     = document.getElementById("tc22rUltimoTag");
+  const tc22rEventos    = document.getElementById("tc22rEventos");
+
+  const btnToggleManual = document.getElementById("btnToggleManual");
+  const manualBlock     = document.getElementById("manualBlock");
+  const scanManual      = document.getElementById("scanManual");
+
+  const tc22rStartUrl  = "{{ url_for('tc22r_bins_start') }}";
+  const tc22rStatusUrl = "{{ url_for('tc22r_bins_status_route') }}";
+  const upsScanUrl     = "{{ url_for('ups_scan_bin', id_unidad=unidad.id) }}";
+  const upsReadyUrl    = "{{ url_for('ups_ready', id_unidad=unidad.id) }}";
+
+  let processedEventIds = new Set();
+  let queue = [];
+  let processing = false;
+  let pollingHandle = null;
+  let timerHandle = null;
+
+  function showMsg(text, ok=true){
+    msg.classList.remove("d-none");
+    msg.classList.toggle("alert-success", ok);
+    msg.classList.toggle("alert-danger", !ok);
+    msg.textContent = text;
+  }
+
+  function fmt(n){
+    return n < 10 ? '0' + n : '' + n;
+  }
+
+  function startLiveTimers(){
+    document.querySelectorAll('.timer-ups-bin').forEach((el) => {
+      if (el.dataset.timerBound === "1") return;
+      el.dataset.timerBound = "1";
+
+      const startIso = el.getAttribute('data-start');
+      if (!startIso) return;
+
+      const start = new Date(startIso);
+      if (isNaN(start)) return;
+
+      function tick(){
+        const now = new Date();
+        const totalSec = Math.max(0, Math.floor((now - start) / 1000));
+        const hh = Math.floor(totalSec / 3600);
+        const mm = Math.floor((totalSec % 3600) / 60);
+        const ss = totalSec % 60;
+        el.textContent = `${fmt(hh)}:${fmt(mm)}:${fmt(ss)}`;
+      }
+
+      tick();
+    });
+
+    if (timerHandle) clearInterval(timerHandle);
+    timerHandle = setInterval(() => {
+      document.querySelectorAll('.timer-ups-bin').forEach((el) => {
+        const startIso = el.getAttribute('data-start');
+        if (!startIso) return;
+
+        const start = new Date(startIso);
+        if (isNaN(start)) return;
+
+        const now = new Date();
+        const totalSec = Math.max(0, Math.floor((now - start) / 1000));
+        const hh = Math.floor(totalSec / 3600);
+        const mm = Math.floor((totalSec % 3600) / 60);
+        const ss = totalSec % 60;
+        el.textContent = `${fmt(hh)}:${fmt(mm)}:${fmt(ss)}`;
+      });
+    }, 1000);
+  }
+
+  function actualizarEstadoVisualDesdePagina(){
+    const filas = Array.from(tablaBody.querySelectorAll("tr[data-bin]"));
+    let procesados = 0;
+
+    filas.forEach((tr) => {
+      const estadoText = (tr.querySelector(".col-estado")?.innerText || "").toLowerCase();
+      if (estadoText.includes("finalizado")) {
+        procesados += 1;
+      }
+    });
+
+    const faltan = Math.max(0, totalBins - procesados);
+    counter.textContent = `${procesados} / ${totalBins}`;
+
+    if (faltan > 0) {
+      alertFaltan.className = "alert alert-warning";
+      alertFaltan.innerHTML = `<b>Faltan ${faltan} bin(es)</b> por procesar para completar la orden.`;
+      if (btnFinalizarUPS) btnFinalizarUPS.disabled = true;
+    } else {
+      alertFaltan.className = "alert alert-success";
+      alertFaltan.innerHTML = `<b>Todos los bines fueron procesados.</b> Ya puedes finalizar la orden UPS.`;
+      if (btnFinalizarUPS) btnFinalizarUPS.disabled = false;
+    }
+  }
+
+  async function refrescarUPSReady(){
+    try {
+      const res = await fetch(upsReadyUrl, {
+        headers: { "X-Requested-With": "XMLHttpRequest" }
+      });
+      const html = await res.text();
+
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, "text/html");
+
+      const newBody = doc.getElementById("tablaBinesBody");
+      const newCounter = doc.getElementById("counterProcesados");
+      const newAlert = doc.getElementById("alertFaltan");
+      const newBtnFinalizar = doc.getElementById("btnFinalizarUPS");
+
+      if (newBody) tablaBody.innerHTML = newBody.innerHTML;
+      if (newCounter) counter.innerHTML = newCounter.innerHTML;
+      if (newAlert) {
+        alertFaltan.className = newAlert.className;
+        alertFaltan.innerHTML = newAlert.innerHTML;
+      }
+
+      if (btnFinalizarUPS && newBtnFinalizar) {
+        btnFinalizarUPS.disabled = !!newBtnFinalizar.disabled;
+        btnFinalizarUPS.className = newBtnFinalizar.className;
+        btnFinalizarUPS.innerHTML = newBtnFinalizar.innerHTML;
+      }
+
+      startLiveTimers();
+      actualizarEstadoVisualDesdePagina();
+
+    } catch (e) {
+      // silencioso
+    }
+  }
+
+  async function enviarBin(codigo){
+    let res;
+    try {
+      const formData = new FormData();
+      formData.append("codigo_bin", codigo);
+
+      res = await fetch(upsScanUrl, {
+        method: "POST",
+        body: formData
+      });
+
+      await refrescarUPSReady();
+
+      if (res.ok) {
+        showMsg(`Bin procesado: ${codigo}`, true);
+      } else {
+        showMsg(`No se pudo procesar el bin: ${codigo}`, false);
+      }
+
+    } catch (e) {
+      showMsg("Error de red / servidor.", false);
+    }
+  }
+
+  async function processQueue(){
+    if (processing) return;
+    processing = true;
+    try {
+      while (queue.length > 0){
+        const tag = queue.shift();
+        await enviarBin(tag);
+      }
+    } finally {
+      processing = false;
+    }
+  }
+
+  async function startTc22rReading(showStartMsg=true){
+    try {
+      const res = await fetch(tc22rStartUrl, { method: "POST" });
+      const data = await res.json();
+
+      processedEventIds = new Set();
+      queue = [];
+
+      tc22rEstado.className = "badge bg-warning text-dark";
+      tc22rEstado.textContent = "Esperando tags";
+      tc22rTotal.textContent = "0 lecturas";
+      tc22rUltimo.textContent = "—";
+      tc22rEventos.innerHTML = '<span class="text-secondary">Esperando lectura del TC22R...</span>';
+
+      if (showStartMsg) {
+        showMsg(data.msg || "Lectura TC22R iniciada.", true);
+      }
+
+      if (pollingHandle){
+        clearInterval(pollingHandle);
+      }
+      pollingHandle = setInterval(pollTc22rStatus, 1000);
+
+    } catch (e) {
+      showMsg("No se pudo iniciar la lectura TC22R.", false);
+      tc22rEstado.className = "badge bg-danger";
+      tc22rEstado.textContent = "Error";
+    }
+  }
+
+  async function pollTc22rStatus(){
+    try {
+      const res = await fetch(tc22rStatusUrl);
+      const data = await res.json();
+
+      if (!res.ok || !data.ok) {
+        tc22rEstado.className = "badge bg-danger";
+        tc22rEstado.textContent = "Error";
+        return;
+      }
+
+      const st = data.status || {};
+      const connected = !!st.connected;
+      const totalEvents = data.total_events || 0;
+      const events = data.events || [];
+
+      tc22rEstado.className = "badge " + (connected ? "bg-success" : "bg-secondary");
+      tc22rEstado.textContent = connected ? "Conectado" : "Esperando conexión";
+
+      tc22rTotal.textContent = totalEvents + " lecturas";
+      tc22rUltimo.textContent = st.last_tag || "—";
+
+      tc22rEventos.innerHTML = "";
+      if (events.length === 0){
+        const span = document.createElement("span");
+        span.className = "text-secondary";
+        span.textContent = "Esperando lectura del TC22R...";
+        tc22rEventos.appendChild(span);
+      } else {
+        events.slice().reverse().forEach(evt => {
+          const span = document.createElement("span");
+          span.className = "badge bg-info text-dark";
+          span.textContent = evt.tag;
+          tc22rEventos.appendChild(span);
+        });
+      }
+
+      for (const evt of events){
+        if (!processedEventIds.has(evt.id)){
+          processedEventIds.add(evt.id);
+          queue.push(evt.tag);
+        }
+      }
+
+      if (queue.length > 0){
+        processQueue();
+      }
+
+    } catch (e) {
+      tc22rEstado.className = "badge bg-danger";
+      tc22rEstado.textContent = "Sin comunicación";
+    }
+  }
+
+  if (btnRestartTc22r){
+    btnRestartTc22r.addEventListener("click", function(){
+      startTc22rReading(true);
+    });
+  }
+
+  if (btnToggleManual && manualBlock){
+    btnToggleManual.addEventListener("click", function(){
+      manualBlock.classList.toggle("d-none");
+      if (!manualBlock.classList.contains("d-none") && scanManual && !scanManual.disabled) {
+        scanManual.focus();
+      }
+    });
+  }
+
+  if (scanManual){
+    scanManual.addEventListener("keydown", (e) => {
+      if(e.key === "Enter"){
+        e.preventDefault();
+        if (scanManual.disabled) return;
+
+        const codigo = (scanManual.value || "").trim();
+        scanManual.value = "";
+        if(codigo) enviarBin(codigo);
+      }
+    });
+  }
+
+  startLiveTimers();
+  actualizarEstadoVisualDesdePagina();
+
+  // Inicia automáticamente al entrar
+  startTc22rReading(false);
+})();
+</script>
+{% endblock %}

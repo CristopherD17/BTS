@@ -1,0 +1,90 @@
+{% extends 'layout.html' %}
+{% block title %}Paso: {{ nombre_paso }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="m-0">
+      <i class="fas fa-box-open me-2"></i> Paso: {{ nombre_paso }}
+    </h3>
+
+    {% if nivel_logueado != 'Consulta' %}
+      <a class="btn btn-outline-primary" href="{{ url_for('registrar_unidad', paso=nombre_paso) }}">
+        <i class="fa-solid fa-plus me-2"></i> Registrar unidad
+      </a>
+    {% endif %}
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle text-center">
+      <thead>
+        <tr class="fs-6">
+          <th><i class="fa-solid fa-hashtag me-2"></i>ID</th>
+          <th><i class="fa-regular fa-rectangle-list me-2"></i>Lote</th>
+          <th><i class="fa-regular fa-file-lines me-2"></i>Orden</th>
+          <th><i class="fa-solid fa-people-group me-2"></i>Turno</th>
+          <th><i class="fa-solid fa-boxes-stacked me-2"></i>Bines</th>
+          <th><i class="fa-regular fa-user me-2"></i>Usuario</th>
+          <th><i class="fa-regular fa-calendar-plus me-2"></i>Fecha Registro</th>
+          <th><i class="fa-solid fa-play me-2"></i>Inicio Ciclo</th>
+          <th><i class="fa-solid fa-stop me-2"></i>Fin Ciclo</th>
+          <th><i class="fa-solid fa-hourglass-half me-2"></i>Duración</th>
+          <th style="width: 360px;"><i class="fa-solid fa-gear me-2"></i>Acciones</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% if unidades and unidades|length > 0 %}
+          {% for u in unidades %}
+          <tr>
+            <td class="text-nowrap">{{ u['id'] }}</td>
+            <td class="text-nowrap">{{ u['numero_lote'] }}</td>
+            <td class="text-nowrap">{{ u['numero_orden'] }}</td>
+            <td class="text-nowrap">{{ u['turno'] or '—' }}</td>
+            <td class="text-nowrap">{{ u['cantidad_bines'] if u['cantidad_bines'] is not none else '—' }}</td>
+            <td class="text-nowrap">{{ u['usuario'] }}</td>
+            <td class="text-nowrap">{{ u['fecha_registro'] }}</td>
+            <td class="text-nowrap">{{ u['inicio_ciclo'] or '—' }}</td>
+            <td class="text-nowrap">{{ u['fin_ciclo'] or '—' }}</td>
+            <td class="text-nowrap">{{ u['duracion'] or '—' }}</td>
+
+            <td class="text-nowrap">
+              <a class="btn btn-sm btn-outline-info me-2"
+                 href="{{ url_for('ver_historial', id_unidad=u['id']) }}">
+                <i class="fa-regular fa-clock me-1"></i> Historial
+              </a>
+
+              {% if nivel_logueado in ['Supervisor', 'Administrador'] %}
+                <a class="btn btn-sm btn-outline-warning me-2"
+                   href="{{ url_for('modificar_unidad', id_unidad=u['id'], paso=nombre_paso) }}">
+                  <i class="fa-regular fa-pen-to-square me-1"></i> Editar
+                </a>
+              {% endif %}
+
+              {% if nivel_logueado in ['Supervisor', 'Administrador'] %}
+                <form method="POST"
+                      action="{{ url_for('eliminar_unidad', id_unidad=u['id'], paso=nombre_paso) }}"
+                      class="d-inline"
+                      onsubmit="return confirm('¿Eliminar la unidad ID {{ u['id'] }} (Lote: {{ u['numero_lote'] }}, Orden: {{ u['numero_orden'] }})?');">
+                  <button type="submit" class="btn btn-sm btn-outline-danger">
+                    <i class="fa-solid fa-trash-can me-1"></i> Eliminar
+                  </button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="11" class="text-center text-secondary">
+              No hay unidades registradas en este paso.
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+</div>
+{% endblock %}

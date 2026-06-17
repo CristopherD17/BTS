@@ -1,0 +1,157 @@
+{% extends 'layout.html' %}
+{% block title %}Registrar unidad{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <h3 class="text-light">Registrar unidad – {{ paso }}</h3>
+
+  <form method="POST" class="card bg-dark text-light p-4 mt-3 border border-secondary">
+
+    <div class="row g-3">
+
+      <!-- Lote -->
+      <div class="col-md-4">
+        <label class="form-label">Número de Lote</label>
+        <input type="text" name="numero_lote" class="form-control" required>
+      </div>
+
+      <!-- Orden -->
+      <div class="col-md-4">
+        <label class="form-label">Número de Orden</label>
+        <input type="text" name="numero_orden" class="form-control" required>
+      </div>
+
+      <!-- Ciclo de Esterilización -->
+      {% if paso == PASO_ALEACION or paso == 'Aleacion Secundaria' %}
+      <div class="col-md-4">
+        <label class="form-label">Ciclo de Esterilización</label>
+        <input type="text"
+               name="ciclo_esterilizacion"
+               class="form-control"
+               placeholder="Ciclo de esterilizacion desde los chamber"
+               required>
+      </div>
+      {% endif %}
+
+      <!-- Turno -->
+      <div class="col-md-4">
+        <label class="form-label">Turno Laboral</label>
+        <select name="turno" class="form-select" required>
+          <option value="" disabled {% if not turno_default %}selected{% endif %}>Seleccione turno...</option>
+          <option value="Turno 1" {% if turno_default == 'Turno 1' %}selected{% endif %}>Turno 1</option>
+          <option value="Turno 2" {% if turno_default == 'Turno 2' %}selected{% endif %}>Turno 2</option>
+          <option value="Turno 3" {% if turno_default == 'Turno 3' %}selected{% endif %}>Turno 3</option>
+        </select>
+        <div class="form-text text-light opacity-75">
+          <!-- Se selecciona automáticamente según la hora actual, pero puedes cambiarlo. -->
+        </div>
+      </div>
+      
+      <!-- Familia -->
+      <div class="col-md-4">
+        <label class="form-label">Familia de Sutura</label>
+        <select name="familia" class="form-select" required>
+          <option value="" disabled selected>Seleccione la familia...</option>
+          <option value="Biosyn">Biosyn</option>
+          <option value="Caproysn">Caproysn</option>
+          <option value="Maxon">Maxon</option>
+          <option value="Polysorb">Polysorb</option>
+        </select>
+      </div>
+
+      <!-- Empaque -->
+      <div class="col-md-4">
+        <label class="form-label">Configuración de Empaque</label>
+        <select name="empaque" class="form-select" required>
+          <option value="" disabled selected>Seleccione el empaque...</option>
+          <option value="Single Pack">Single Pack</option>
+          <option value="Double Stack">Double Stack</option>
+          <option value="Wide Pack">Wide Pack</option>
+        </select>
+      </div>
+
+      <!-- Size -->
+      <div class="col-md-4">
+        <label class="form-label">Size</label>
+        <select name="size" class="form-select" required>
+          <option value="" disabled selected>Seleccione Size...</option>
+          {% for s in sizes %}
+            <option value="{{ s }}">{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Bines -->
+      <div class="col-md-4">
+        <label class="form-label">Cantidad de Bines</label>
+        <input type="number" name="bines" class="form-control" min="0" required>
+      </div>
+
+      <!-- Temperatura inicio Holding Chamber -->
+      {% if paso == PASO_HOLDING_CHAMBER or paso == 'Holding Chamber' %}
+      <div class="col-md-4">
+        <label class="form-label">Temperatura de Inicio de Holding Chamber</label>
+        <input type="number"
+               name="temperatura_inicio_holding"
+               class="form-control"
+               step="0.1"
+               placeholder="Ej. 45.5"
+               required>
+      </div>
+      {% endif %}
+
+      {% if paso == PASO_ALEACION or paso == 'Aleacion Secundaria' %}
+
+      <!-- Cantidad Total en Sistema -->
+      <div class="col-md-4">
+        <label class="form-label">Cantidad Total en Sistema</label>
+        <input type="number"
+               name="cantidad_total_sistema"
+               class="form-control"
+               min="0"
+               required>
+      </div>
+
+      <!-- Inicio de Aireación Primaria -->
+      <div class="col-md-6">
+        <label class="form-label">Fecha y hora de inicio de Aireación Primaria</label>
+        <input type="datetime-local"
+               name="inicio_aireacion_primaria"
+               class="form-control"
+               step="60"
+               value="{{ ahora_local_input }}"
+               required>
+        <div class="form-text text-light opacity-75">
+          Se carga la fecha y hora actual, pero puedes cambiarla manualmente.
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label">Horas de exposición recibidas</label>
+        <input type="number"
+              name="horas_exposicion_recibidas"
+              class="form-control"
+              step="0.1"
+              min="0"
+              max="744"
+              placeholder="Horas totales desde Front Packaging"
+              required>
+      </div>
+
+      {% endif %}
+
+    </div>
+
+    <div class="mt-4 d-flex gap-2">
+      <button type="submit" class="btn btn-outline-success">
+        <i class="fa-solid fa-save me-1"></i> Continuar
+      </button>
+
+      <a href="{{ url_for('ver_paso', nombre_paso=paso) }}" class="btn btn-outline-light">
+        Cancelar
+      </a>
+    </div>
+
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,453 @@
+{% extends 'layout.html' %}
+{% block title %}Escaneo de Bines - Aireación{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h3 class="m-0">
+        <i class="fa-solid fa-barcode me-2"></i>
+        Escanear Bines — {{ paso }}
+      </h3>
+
+      {% if es_lcvd_batch %}
+        <div class="text-secondary">
+          Lote {{ unidad.numero_lote }}
+        </div>
+      {% else %}
+        <div class="text-secondary">
+          Lote {{ unidad.numero_lote }} / Orden {{ unidad.numero_orden }}
+        </div>
+      {% endif %}
+
+      {% if es_lcvd_batch %}
+      <div class="text-info small mt-1">
+        Corrida batch LCVD: <b>{{ batch_total }}</b> órdenes registradas
+      </div>
+      {% endif %}
+    </div>
+
+    <span id="counter" class="badge bg-info fs-6">
+      {{ total_scan }}/{{ requerido }}
+    </span>
+  </div>
+
+  {% if es_lcvd_batch %}
+  <div class="card bg-dark text-light border border-secondary mb-3 shadow">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div class="fw-bold">
+        <i class="fa-solid fa-layer-group me-2"></i>Resumen de órdenes del batch
+      </div>
+      <div class="small text-secondary">
+        Total órdenes: <b>{{ batch_total }}</b> · Total bines a escanear: <b>{{ requerido }}</b>
+      </div>
+    </div>
+
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-dark table-striped table-hover mb-0 align-middle text-center">
+          <thead>
+            <tr class="text-secondary">
+              <th>#</th>
+              <th>ID</th>
+              <th>Lote</th>
+              <th>Orden</th>
+              <th>Turno</th>
+              <th>Bines</th>
+              <th>Familia</th>
+              <th>Empaque</th>
+              <th>Size</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in batch_resumen %}
+            <tr>
+              <td><span class="badge bg-secondary">{{ item.idx }}</span></td>
+              <td><span class="badge bg-secondary">#{{ item.id_unidad }}</span></td>
+              <td class="fw-semibold">{{ item.numero_lote }}</td>
+              <td class="fw-semibold">{{ item.numero_orden }}</td>
+              <td>{{ item.turno or '—' }}</td>
+              <td><span class="badge bg-light text-dark">{{ item.bines }}</span></td>
+              <td>{{ item.familia or '—' }}</td>
+              <td>{{ item.empaque or '—' }}</td>
+              <td>{{ item.size or '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card-footer small text-secondary">
+      Los bins que escanees a continuación deben pertenecer a las órdenes mostradas en esta corrida batch.
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="alert alert-secondary">
+    Escanea <b>{{ requerido }}</b> bines. Cada lectura del TC22R se validará individualmente.
+    {% if es_lcvd_batch %}
+      <br>
+      <span class="text-info">
+        Estás trabajando un batch de <b>{{ batch_total }}</b> órdenes.
+      </span>
+    {% endif %}
+  </div>
+
+  <div id="msg" class="alert alert-dark d-none"></div>
+
+  <!-- TC22R -->
+  <div class="card bg-dark text-light border border-secondary mb-3">
+    <div class="card-body">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <label class="form-label fw-bold">Lectura TC22R</label>
+          <div class="small text-secondary">
+            La lectura inicia automáticamente al entrar a esta pantalla.
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+          <button id="btnRestartTc22r" type="button" class="btn btn-outline-info btn-lg">
+            <i class="fa-solid fa-rotate-right me-2"></i>Reiniciar lectura
+          </button>
+
+          {% if session.get('nivel') == 'Administrador' %}
+          <button id="btnToggleManual" type="button" class="btn btn-outline-warning btn-lg">
+            <i class="fa-solid fa-keyboard me-2"></i>Ingreso manual
+          </button>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="mt-3 d-flex flex-wrap gap-2 align-items-center">
+        <span id="tc22rEstado" class="badge bg-secondary">Iniciando...</span>
+        <span id="tc22rTotal" class="badge bg-info text-dark">0 lecturas</span>
+      </div>
+
+      <div class="mt-3">
+        <div class="small text-secondary">Último tag leído:</div>
+        <div id="tc22rUltimoTag" class="fw-bold text-info">—</div>
+      </div>
+
+      <div class="mt-3">
+        <div class="small text-secondary mb-2">Lecturas recibidas:</div>
+        <div id="tc22rEventos" class="d-flex flex-wrap gap-2">
+          <span class="text-secondary">Esperando lectura del TC22R...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if session.get('nivel') == 'Administrador' %}
+  <div id="manualBlock" class="card bg-dark text-light border border-secondary mb-3 d-none">
+    <div class="card-body">
+      <label class="form-label">Ingreso manual (solo Administrador)</label>
+      <input id="scan"
+             class="form-control form-control-lg"
+             placeholder="Escribe o pega el código del bin..."
+             autofocus>
+      <small class="text-secondary">
+        Este modo es solo de respaldo. El flujo principal usa el lector TC22R.
+      </small>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="mt-3">
+    <h5 class="text-light">
+      {% if es_lcvd_batch %}
+        Bines escaneados para esta corrida
+      {% else %}
+        Bines asignados
+      {% endif %}
+    </h5>
+    <div id="lista" class="d-flex flex-wrap gap-2"></div>
+  </div>
+
+  <div class="mt-4 d-flex flex-wrap gap-2">
+    <form method="POST"
+          action="{% if modo_batch %}
+                    {{ url_for('lcvd_bines_batch_confirmar') }}
+                  {% elif modo_pendiente and paso == 'UPS' %}
+                    {{ url_for('ups_confirmar_bines_pendiente') }}
+                  {% elif modo_pendiente %}
+                    {{ url_for('bines_confirmar_pendiente', paso=paso) }}
+                  {% else %}
+                    {{ url_for('aireacion_bines_confirmar', id_unidad=unidad.id) }}
+                  {% endif %}">
+      <button id="btnConfirmar" class="btn btn-outline-success btn-lg" disabled>
+        <i class="fa-solid fa-check me-2"></i>Confirmar y continuar
+      </button>
+    </form>
+
+    {% if es_lcvd_batch %}
+    <form method="POST"
+          action="{{ url_for('lcvd_cancel_batch') }}"
+          onsubmit="return confirm('¿Cancelar este batch LCVD y limpiar el escaneo pendiente?');">
+      <button type="submit" class="btn btn-outline-danger btn-lg">
+        <i class="fa-regular fa-circle-xmark me-2"></i>Cancelar
+      </button>
+    </form>
+    {% endif %}
+
+    <a class="btn btn-outline-secondary btn-lg"
+      href="{% if modo_batch or es_lcvd_batch %}{{ url_for('ver_paso', nombre_paso='LCVD') }}{% else %}{{ url_for('ver_paso', nombre_paso=paso) }}{% endif %}">
+      Volver
+    </a>
+  </div>
+
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  const msg          = document.getElementById("msg");
+  const lista        = document.getElementById("lista");
+  const btnConfirmar = document.getElementById("btnConfirmar");
+  const counter      = document.getElementById("counter");
+
+  const btnRestartTc22r = document.getElementById("btnRestartTc22r");
+  const tc22rEstado     = document.getElementById("tc22rEstado");
+  const tc22rTotal      = document.getElementById("tc22rTotal");
+  const tc22rUltimo     = document.getElementById("tc22rUltimoTag");
+  const tc22rEventos    = document.getElementById("tc22rEventos");
+
+  const btnToggleManual = document.getElementById("btnToggleManual");
+  const manualBlock     = document.getElementById("manualBlock");
+  const scan            = document.getElementById("scan");
+
+  let requerido = parseInt("{{ requerido|int }}", 10) || 0;
+  let asignadosState = {{ asignados|tojson }};
+
+  const scanUrl = {% if modo_pendiente %}
+    "{{ url_for('paso_bines_scan_pendiente', paso=paso) }}"
+  {% else %}
+    "{{ url_for('aireacion_bines_scan', id_unidad=unidad.id) }}"
+  {% endif %};
+
+  const tc22rStartUrl = "{{ url_for('tc22r_bins_start') }}";
+  const tc22rStatusUrl = "{{ url_for('tc22r_bins_status_route') }}";
+
+  let processedEventIds = new Set();
+  let queue = [];
+  let processing = false;
+  let pollingHandle = null;
+
+  function updateUI(){
+    const asignados = Array.isArray(asignadosState) ? asignadosState : [];
+    const completoFlag = (requerido > 0) && (asignados.length >= requerido);
+
+    lista.innerHTML = "";
+    if (asignados.length === 0){
+      const spanEmpty = document.createElement("span");
+      spanEmpty.className = "text-secondary";
+      spanEmpty.textContent = "Aún no hay bines escaneados.";
+      lista.appendChild(spanEmpty);
+    } else {
+      asignados.forEach(b => {
+        const span = document.createElement("span");
+        span.className = "badge bg-success";
+        span.textContent = b;
+        lista.appendChild(span);
+      });
+    }
+
+    counter.textContent = asignados.length + "/" + requerido;
+    btnConfirmar.disabled = !completoFlag;
+
+    if (scan) {
+      scan.disabled = completoFlag;
+      scan.placeholder = completoFlag ? "Cantidad de bines completada" : "Escribe o pega el código del bin...";
+    }
+
+    if (completoFlag && pollingHandle){
+      clearInterval(pollingHandle);
+      pollingHandle = null;
+      tc22rEstado.className = "badge bg-success";
+      tc22rEstado.textContent = "Lectura completa";
+    }
+  }
+
+  function showMsg(text, ok=true){
+    msg.classList.remove("d-none");
+    msg.classList.toggle("alert-success", ok);
+    msg.classList.toggle("alert-danger", !ok);
+    msg.textContent = text;
+  }
+
+  function syncFromBackend(data){
+    if (data && (data.requerido !== undefined) && !isNaN(parseInt(data.requerido, 10))) {
+      requerido = parseInt(data.requerido, 10);
+    }
+    if (data && Array.isArray(data.asignados)) {
+      asignadosState = data.asignados;
+    }
+  }
+
+  async function enviar(codigo){
+    let res, data = {};
+    try {
+      res = await fetch(scanUrl, {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({codigo})
+      });
+      data = await res.json().catch(()=> ({}));
+    } catch (e) {
+      showMsg("Error de red / servidor.", false);
+      return;
+    }
+
+    syncFromBackend(data);
+
+    if(!res.ok || !data.ok){
+      showMsg(data.msg || "Error", false);
+      updateUI();
+      if (scan && !scan.disabled) scan.focus();
+      return;
+    }
+
+    showMsg(data.msg || "OK", true);
+    updateUI();
+
+    if (scan) {
+      scan.value = "";
+      if (!scan.disabled) scan.focus();
+    }
+  }
+
+  async function processQueue(){
+    if (processing) return;
+    processing = true;
+    try {
+      while (queue.length > 0){
+        const tag = queue.shift();
+        await enviar(tag);
+      }
+    } finally {
+      processing = false;
+    }
+  }
+
+  async function startTc22rReading(showStartMsg=true){
+    try {
+      const res = await fetch(tc22rStartUrl, { method: "POST" });
+      const data = await res.json();
+
+      processedEventIds = new Set();
+      queue = [];
+
+      tc22rEstado.className = "badge bg-warning text-dark";
+      tc22rEstado.textContent = "Esperando tags";
+      tc22rTotal.textContent = "0 lecturas";
+      tc22rUltimo.textContent = "—";
+      tc22rEventos.innerHTML = '<span class="text-secondary">Esperando lectura del TC22R...</span>';
+
+      if (showStartMsg) {
+        showMsg(data.msg || "Lectura TC22R iniciada.", true);
+      }
+
+      if (pollingHandle){
+        clearInterval(pollingHandle);
+      }
+      pollingHandle = setInterval(pollTc22rStatus, 1000);
+
+    } catch (e) {
+      showMsg("No se pudo iniciar la lectura TC22R.", false);
+      tc22rEstado.className = "badge bg-danger";
+      tc22rEstado.textContent = "Error";
+    }
+  }
+
+  async function pollTc22rStatus(){
+    try {
+      const res = await fetch(tc22rStatusUrl);
+      const data = await res.json();
+
+      if (!res.ok || !data.ok) {
+        tc22rEstado.className = "badge bg-danger";
+        tc22rEstado.textContent = "Error";
+        return;
+      }
+
+      const st = data.status || {};
+      const connected = !!st.connected;
+      const totalEvents = data.total_events || 0;
+      const events = data.events || [];
+
+      tc22rEstado.className = "badge " + (connected ? "bg-success" : "bg-secondary");
+      tc22rEstado.textContent = connected ? "Conectado" : "Esperando conexión";
+
+      tc22rTotal.textContent = totalEvents + " lecturas";
+      tc22rUltimo.textContent = st.last_tag || "—";
+
+      tc22rEventos.innerHTML = "";
+      if (events.length === 0){
+        const span = document.createElement("span");
+        span.className = "text-secondary";
+        span.textContent = "Esperando lectura del TC22R...";
+        tc22rEventos.appendChild(span);
+      } else {
+        events.slice().reverse().forEach(evt => {
+          const span = document.createElement("span");
+          span.className = "badge bg-info text-dark";
+          span.textContent = evt.tag;
+          tc22rEventos.appendChild(span);
+        });
+      }
+
+      for (const evt of events){
+        if (!processedEventIds.has(evt.id)){
+          processedEventIds.add(evt.id);
+          queue.push(evt.tag);
+        }
+      }
+
+      if (queue.length > 0){
+        processQueue();
+      }
+
+    } catch (e) {
+      tc22rEstado.className = "badge bg-danger";
+      tc22rEstado.textContent = "Sin comunicación";
+    }
+  }
+
+  updateUI();
+
+  if (btnRestartTc22r){
+    btnRestartTc22r.addEventListener("click", function(){
+      startTc22rReading(true);
+    });
+  }
+
+  if (btnToggleManual && manualBlock){
+    btnToggleManual.addEventListener("click", function(){
+      manualBlock.classList.toggle("d-none");
+      if (!manualBlock.classList.contains("d-none") && scan && !scan.disabled) {
+        scan.focus();
+      }
+    });
+  }
+
+  if (scan){
+    scan.addEventListener("keydown", (e) => {
+      if(e.key === "Enter"){
+        e.preventDefault();
+        if (scan.disabled) return;
+
+        const codigo = (scan.value || "").trim();
+        scan.value = "";
+        if(codigo) enviar(codigo);
+      }
+    });
+  }
+
+  // Inicia automáticamente al entrar a la pantalla
+  startTc22rReading(false);
+})();
+</script>
+{% endblock %}

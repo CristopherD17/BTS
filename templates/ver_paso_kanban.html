@@ -1,0 +1,199 @@
+{% extends 'layout.html' %}
+{% block title %}Paso: {{ nombre_paso }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3 px-2">
+    <h3 class="m-0"><i class="fas fa-box-open me-2"></i>Paso: {{ nombre_paso }}</h3>
+
+    {% if nivel_logueado != 'Consulta' %}
+      <a class="btn btn-outline-primary" href="{{ url_for('registrar_unidad', paso=nombre_paso) }}">
+        <i class="fa-solid fa-plus me-2"></i>Registrar unidad
+      </a>
+    {% endif %}
+  </div>
+
+  {# -----------------------------
+     Listas Kanban por estado
+     (sin append para evitar error)
+     ----------------------------- #}
+
+  {% set en_curso   = unidades | selectattr('fin_ciclo', 'equalto', None) | list %}
+  {% set pass_list  = unidades | selectattr('resultado', 'equalto', 'Pass') | list %}
+  {% set fail_list  = unidades | selectattr('resultado', 'equalto', 'Fail') | list %}
+  {% set none_list  = unidades
+      | rejectattr('fin_ciclo', 'equalto', None)
+      | rejectattr('resultado', 'equalto', 'Pass')
+      | rejectattr('resultado', 'equalto', 'Fail')
+      | list %}
+
+  <div class="row g-3 px-2">
+
+    {# En curso #}
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="card bg-dark text-light shadow border border-secondary h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><i class="fa-solid fa-play me-2"></i>En curso</span>
+          <span class="badge bg-success">{{ en_curso|length }}</span>
+        </div>
+
+        <div class="card-body" style="max-height:70vh; overflow:auto;">
+          {% if en_curso|length == 0 %}
+            <div class="text-secondary small">Vacío</div>
+          {% endif %}
+
+          {% for u in en_curso %}
+            <div class="p-2 mb-2 rounded border border-secondary bg-black">
+              <div class="fw-bold">
+                #{{ u['id'] }}
+                <span class="text-secondary fw-normal">L{{ u['numero_lote'] }} / O{{ u['numero_orden'] }}</span>
+              </div>
+
+              <div class="small text-secondary mt-1">
+                Turno: {{ u['turno'] or '—' }} · Bines: {{ u['cantidad_bines'] if u['cantidad_bines'] is not none else '—' }}
+              </div>
+              <div class="small text-secondary">
+                Familia: {{ u['familia'] or '—' }} · Empaque: {{ u['empaque'] or '—' }}
+              </div>
+
+              <div class="small mt-2">
+                <div><b>Inicio:</b> {{ u['inicio_ciclo']|smart_dt if u['inicio_ciclo'] else '—' }}</div>
+                <div><b>Duración:</b> {{ u['duracion'] or '—' }}</div>
+              </div>
+
+              <div class="d-flex gap-2 mt-2 flex-wrap">
+                <a class="btn btn-sm btn-outline-info" href="{{ url_for('ver_historial', id_unidad=u['id']) }}">
+                  <i class="fa-regular fa-clock me-1"></i>Historial
+                </a>
+                {% if nivel_logueado in ['Supervisor', 'Administrador'] %}
+                  <a class="btn btn-sm btn-outline-warning" href="{{ url_for('modificar_unidad', id_unidad=u['id'], paso=nombre_paso) }}">
+                    <i class="fa-regular fa-pen-to-square me-1"></i>Editar
+                  </a>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    {# Pass #}
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="card bg-dark text-light shadow border border-secondary h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><i class="fa-solid fa-circle-check me-2"></i>Pass</span>
+          <span class="badge bg-success">{{ pass_list|length }}</span>
+        </div>
+
+        <div class="card-body" style="max-height:70vh; overflow:auto;">
+          {% if pass_list|length == 0 %}
+            <div class="text-secondary small">Vacío</div>
+          {% endif %}
+
+          {% for u in pass_list %}
+            <div class="p-2 mb-2 rounded border border-secondary bg-black">
+              <div class="d-flex justify-content-between">
+                <div class="fw-bold">
+                  #{{ u['id'] }}
+                  <span class="text-secondary fw-normal">L{{ u['numero_lote'] }} / O{{ u['numero_orden'] }}</span>
+                </div>
+                <span class="badge bg-success">PASS</span>
+              </div>
+
+              <div class="small text-secondary mt-1">
+                Inicio: {{ u['inicio_ciclo']|smart_dt if u['inicio_ciclo'] else '—' }}
+              </div>
+              <div class="small text-secondary">
+                Fin: {{ u['fin_ciclo']|smart_dt if u['fin_ciclo'] else '—' }} · Dur: {{ u['duracion'] or '—' }}
+              </div>
+
+              <div class="d-flex gap-2 mt-2 flex-wrap">
+                <a class="btn btn-sm btn-outline-info" href="{{ url_for('ver_historial', id_unidad=u['id']) }}">
+                  <i class="fa-regular fa-clock me-1"></i>Historial
+                </a>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    {# Fail #}
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="card bg-dark text-light shadow border border-secondary h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><i class="fa-solid fa-circle-xmark me-2"></i>Fail</span>
+          <span class="badge bg-success">{{ fail_list|length }}</span>
+        </div>
+
+        <div class="card-body" style="max-height:70vh; overflow:auto;">
+          {% if fail_list|length == 0 %}
+            <div class="text-secondary small">Vacío</div>
+          {% endif %}
+
+          {% for u in fail_list %}
+            <div class="p-2 mb-2 rounded border border-secondary bg-black">
+              <div class="d-flex justify-content-between">
+                <div class="fw-bold">
+                  #{{ u['id'] }}
+                  <span class="text-secondary fw-normal">L{{ u['numero_lote'] }} / O{{ u['numero_orden'] }}</span>
+                </div>
+                <span class="badge bg-danger">FAIL</span>
+              </div>
+
+              <div class="small text-secondary mt-1">
+                Inicio: {{ u['inicio_ciclo']|smart_dt if u['inicio_ciclo'] else '—' }}
+              </div>
+              <div class="small text-secondary">
+                Fin: {{ u['fin_ciclo']|smart_dt if u['fin_ciclo'] else '—' }} · Dur: {{ u['duracion'] or '—' }}
+              </div>
+
+              <div class="d-flex gap-2 mt-2 flex-wrap">
+                <a class="btn btn-sm btn-outline-info" href="{{ url_for('ver_historial', id_unidad=u['id']) }}">
+                  <i class="fa-regular fa-clock me-1"></i>Historial
+                </a>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    {# Sin resultado #}
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="card bg-dark text-light shadow border border-secondary h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><i class="fa-regular fa-circle me-2"></i>Sin resultado</span>
+          <span class="badge bg-success">{{ none_list|length }}</span>
+        </div>
+
+        <div class="card-body" style="max-height:70vh; overflow:auto;">
+          {% if none_list|length == 0 %}
+            <div class="text-secondary small">Vacío</div>
+          {% endif %}
+
+          {% for u in none_list %}
+            <div class="p-2 mb-2 rounded border border-secondary bg-black">
+              <div class="fw-bold">
+                #{{ u['id'] }}
+                <span class="text-secondary fw-normal">L{{ u['numero_lote'] }} / O{{ u['numero_orden'] }}</span>
+              </div>
+              <div class="small text-secondary mt-1">
+                Dur: {{ u['duracion'] or '—' }}
+              </div>
+              <div class="d-flex gap-2 mt-2 flex-wrap">
+                <a class="btn btn-sm btn-outline-info" href="{{ url_for('ver_historial', id_unidad=u['id']) }}">
+                  <i class="fa-regular fa-clock me-1"></i>Historial
+                </a>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+{% endblock %}

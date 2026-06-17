@@ -1,0 +1,269 @@
+{% extends 'layout.html' %}
+{% block title %}Historial - Unidad #{{ unidad.id }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h3 class="m-0">
+      <i class="fa-regular fa-clock me-2"></i>
+      Historial – Unidad #{{ unidad.id }}
+    </h3>
+
+    <a class="btn btn-outline-light" href="{{ url_for('dashboard') }}">
+      <i class="fa-solid fa-arrow-left me-2"></i>Volver
+    </a>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row g-3 text-center text-md-start">
+        <div class="col-12 col-md-4">
+          <div class="text-secondary">Lote</div>
+          <div class="fs-5">{{ unidad.numero_lote }}</div>
+        </div>
+        <div class="col-12 col-md-4">
+          <div class="text-secondary">Orden</div>
+          <div class="fs-5">{{ unidad.numero_orden }}</div>
+        </div>
+        <div class="col-12 col-md-4">
+          <div class="text-secondary">ID</div>
+          <div class="fs-5">{{ unidad.id }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Historial general -->
+  <div class="table-responsive mb-4">
+    <table class="table table-dark table-hover align-middle text-center">
+      <thead>
+        <tr class="fs-6">
+          <th>Paso</th>
+          <th>Turno</th>
+          <th>Bines</th>
+          <th>Familia</th>
+          <th>Empaque</th>
+          <th>Size</th>
+          <th>Ciclo Ester.</th>
+          <th>Cant. Sistema</th>
+          <th>Inicio Aireación Primaria</th>
+          <th>Usuario</th>
+          <th>Fecha registro</th>
+          <th>Inicio ciclo</th>
+          <th>Fin ciclo</th>
+          <th>Duración</th>
+          <th><i class="fa-solid fa-circle-check me-2"></i>Resultado</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% if historial and historial|length > 0 %}
+          {% for h in historial %}
+          <tr>
+            <td>{{ PASO_LABELS.get(h.paso, h.paso) }}</td>
+            <td>{{ h.turno or '—' }}</td>
+            <td>{{ h.bines if h.bines is not none else '—' }}</td>
+            <td>{{ h.familia or '—' }}</td>
+            <td>{{ h.empaque or '—' }}</td>
+            <td>{{ h.size or '—' }}</td>
+
+            <td>
+              {% if h.paso in ['Aleacion Secundaria', 'Aireacion Secundaria', 'Aireación Secundaria'] %}
+                {{ h.ciclo_esterilizacion or '—' }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+
+            <td>
+              {% if h.paso in ['Aleacion Secundaria', 'Aireacion Secundaria', 'Aireación Secundaria'] %}
+                {{ h.cantidad_total_sistema if h.cantidad_total_sistema is not none else '—' }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+
+            <td>
+              {% if h.paso in ['Aleacion Secundaria', 'Aireacion Secundaria', 'Aireación Secundaria'] %}
+                {{ h.inicio_aireacion_primaria|smart_dt if h.inicio_aireacion_primaria else '—' }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+
+            <td>{{ h.usuario }}</td>
+
+            <td>{{ h.fecha_registro|smart_dt if h.fecha_registro else '—' }}</td>
+
+            <td>
+              {% if h.inicio_ciclo %}
+                {{ h.inicio_ciclo|smart_dt }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+
+            <td>
+              {% if h.fin_ciclo %}
+                {{ h.fin_ciclo|smart_dt }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+
+            <td>{{ h.duracion or '—' }}</td>
+
+            <td>
+              {% set r = (h.resultado or '')|string|trim|lower %}
+              {% if r == 'pass' %}
+                <span class="badge bg-success">PASS</span>
+              {% elif r == 'fail' %}
+                <span class="badge bg-danger">FAIL</span>
+                {% if h.motivo_fallo %}
+                  <div class="small text-warning mt-1">
+                    {{ h.motivo_fallo }}
+                  </div>
+                {% endif %}
+              {% elif r %}
+                <span class="badge bg-secondary">{{ h.resultado }}</span>
+              {% else %}
+                —
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="15" class="text-secondary text-center">
+              No hay registros en el historial.
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Detalle de bines UPS -->
+  {% if ups_bins_historial and ups_bins_historial|length > 0 %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="m-0 text-light">
+      <i class="fa-solid fa-bolt me-2"></i>
+      Detalle de Bines UPS
+    </h4>
+    <span class="badge bg-info text-dark">{{ ups_bins_historial|length }}</span>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+      <div class="card bg-dark text-light border border-secondary h-100">
+        <div class="card-body text-center">
+          <div class="text-secondary small">Total</div>
+          <div class="fs-4 fw-bold">{{ ups_total }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-6 col-md-3">
+      <div class="card bg-dark text-light border border-success h-100">
+        <div class="card-body text-center">
+          <div class="text-secondary small">PASS</div>
+          <div class="fs-4 fw-bold text-success">{{ ups_pass }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-6 col-md-3">
+      <div class="card bg-dark text-light border border-danger h-100">
+        <div class="card-body text-center">
+          <div class="text-secondary small">FAIL</div>
+          <div class="fs-4 fw-bold text-danger">{{ ups_fail }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-6 col-md-3">
+      <div class="card bg-dark text-light border border-warning h-100">
+        <div class="card-body text-center">
+          <div class="text-secondary small">En curso</div>
+          <div class="fs-4 fw-bold text-warning">{{ ups_en_proceso }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle text-center">
+      <thead>
+        <tr>
+          <th>BIN</th>
+          <th>Estado</th>
+          <th>Inicio</th>
+          <th>Fin</th>
+          <th>Duración</th>
+          <th>Resultado</th>
+          <th>Motivo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in ups_bins_historial %}
+        <tr>
+          <td class="fw-bold text-info">{{ b.codigo_bin }}</td>
+
+          <td>
+            {% if b.estado == "PENDIENTE" %}
+              <span class="badge bg-secondary">Pendiente</span>
+            {% elif b.estado == "EN_PROCESO" %}
+              <span class="badge bg-warning text-dark">En curso</span>
+            {% elif b.estado == "FINALIZADO" %}
+              <span class="badge bg-success">Finalizado</span>
+            {% else %}
+              <span class="badge bg-secondary">—</span>
+            {% endif %}
+          </td>
+
+          <td>
+            {% if b.inicio_utc %}
+              {{ b.inicio_utc|smart_dt }}
+            {% else %}
+              —
+            {% endif %}
+          </td>
+
+          <td>
+            {% if b.fin_utc %}
+              {{ b.fin_utc|smart_dt }}
+            {% else %}
+              —
+            {% endif %}
+          </td>
+
+          <td>{{ b.duracion_fmt or '—' }}</td>
+
+          <td>
+            {% set r = (b.resultado or '')|string|trim|lower %}
+            {% if r == 'pass' %}
+              <span class="badge bg-success">PASS</span>
+            {% elif r == 'fail' %}
+              <span class="badge bg-danger">FAIL</span>
+            {% else %}
+              —
+            {% endif %}
+          </td>
+
+          <td class="text-start small">
+            {% if b.motivo_fallo %}
+              <span class="text-warning">{{ b.motivo_fallo }}</span>
+            {% else %}
+              —
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

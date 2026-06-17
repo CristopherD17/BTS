@@ -1,0 +1,143 @@
+{% extends 'layout.html' %}
+{% block title %}Paso: {{ nombre_paso }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="m-0">
+      <i class="fas fa-box-open me-2"></i>
+      Paso: {{ nombre_paso_label|default(nombre_paso) }}
+    </h3>
+
+    {% if nivel_logueado != 'Consulta' %}
+      <a class="btn btn-outline-primary" href="{{ url_for('registrar_unidad', paso=nombre_paso) }}">
+        <i class="fa-solid fa-plus me-2"></i>Registrar unidad
+      </a>
+    {% endif %}
+  </div>
+
+  {% if unidades and unidades|length > 0 %}
+    <div class="row g-3">
+      {% for u in unidades %}
+        {% set r = (u['resultado'] if 'resultado' in u else None) %}
+        {% set r_norm = (r or '')|string|trim|lower %}
+
+        <div class="col-12 col-md-6 col-xl-4">
+          <div class="card bg-dark text-light shadow h-100 border border-secondary">
+
+            <!-- HEADER: unidad + status -->
+            <div class="card-header d-flex justify-content-between align-items-start">
+              <div class="fw-bold">
+                Unidad #{{ u['id'] }}
+                <div class="small text-secondary fw-normal mt-1">
+                  Lote {{ u['numero_lote'] }} • Orden {{ u['numero_orden'] }}
+                </div>
+              </div>
+
+              <div class="text-end">
+                {% if r %}
+                  {% if r_norm == 'pass' %}
+                    <span class="badge bg-success">PASS</span>
+                  {% elif r_norm == 'fail' %}
+                    <span class="badge bg-danger">FAIL</span>
+                  {% else %}
+                    <span class="badge bg-secondary">{{ r }}</span>
+                  {% endif %}
+                {% else %}
+                  <span class="badge bg-secondary">—</span>
+                {% endif %}
+              </div>
+            </div>
+
+            <div class="card-body">
+
+              <!-- QUICK FACTS -->
+              <div class="d-flex flex-wrap gap-2 mb-3">
+                <span class="badge bg-secondary">Turno: {{ u['turno'] or '—' }}</span>
+                <span class="badge bg-secondary">Bines (qty): {{ u['cantidad_bines'] if u['cantidad_bines'] is not none else '—' }}</span>
+                <span class="badge bg-secondary">Familia: {{ u['familia'] or '—' }}</span>
+                <span class="badge bg-secondary">Empaque: {{ u['empaque'] or '—' }}</span>
+                <span class="badge bg-secondary">Size: {{ u['size'] or '—' }}</span>
+              </div>
+
+              <!-- BIN CODES -->
+              <div class="mb-3">
+                <div class="small text-secondary mb-1"><b>Bines asignados:</b></div>
+                {% if u.get('bines_codigos') and u['bines_codigos']|length > 0 %}
+                  <div class="d-flex flex-wrap gap-2">
+                    {% for code in u['bines_codigos'] %}
+                      <span class="badge bg-info text-dark">{{ code }}</span>
+                    {% endfor %}
+                  </div>
+                {% else %}
+                  <div class="small text-secondary">—</div>
+                {% endif %}
+              </div>
+
+              <hr class="border-secondary my-3">
+
+              <!-- TIMELINE -->
+              <div class="small">
+                <div class="d-flex justify-content-between">
+                  <span class="text-secondary"><b>Inicio:</b></span>
+                  <span>{{ u['inicio_ciclo']|smart_dt if u['inicio_ciclo'] else '—' }}</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                  <span class="text-secondary"><b>Fin:</b></span>
+                  <span>{{ u['fin_ciclo']|smart_dt if u['fin_ciclo'] else '—' }}</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                  <span class="text-secondary"><b>Duración:</b></span>
+                  <span>{{ u['duracion'] or '—' }}</span>
+                </div>
+              </div>
+
+              <hr class="border-secondary my-3">
+
+              <!-- USUARIO / REGISTRO (chips) -->
+              <div class="d-flex flex-wrap gap-2">
+                <span class="badge bg-light text-dark">
+                  <i class="fa-regular fa-user me-1"></i>
+                  {{ u['usuario'] or '—' }}
+                </span>
+                <span class="badge bg-light text-dark">
+                  <i class="fa-regular fa-calendar me-1"></i>
+                  {{ u['fecha_registro']|smart_dt if u['fecha_registro'] else '—' }}
+                </span>
+              </div>
+
+            </div>
+
+            <div class="card-footer d-flex gap-2 flex-wrap">
+              <a class="btn btn-sm btn-outline-info" href="{{ url_for('ver_historial', id_unidad=u['id']) }}">
+                <i class="fa-regular fa-clock me-1"></i>Historial
+              </a>
+
+              {% if nivel_logueado in ['Supervisor', 'Administrador'] %}
+                <a class="btn btn-sm btn-outline-warning" href="{{ url_for('modificar_unidad', id_unidad=u['id'], paso=nombre_paso) }}">
+                  <i class="fa-regular fa-pen-to-square me-1"></i>Editar
+                </a>
+
+                <form method="POST"
+                      action="{{ url_for('eliminar_unidad', id_unidad=u['id'], paso=nombre_paso) }}"
+                      class="d-inline"
+                      data-msg="¿Eliminar la unidad ID {{ u['id'] }} (Lote {{ u['numero_lote'] }}, Orden {{ u['numero_orden'] }})?"
+                      onsubmit="return confirm(this.dataset.msg);">
+                  <button type="submit" class="btn btn-sm btn-outline-danger">
+                    <i class="fa-solid fa-trash-can me-1"></i>Eliminar
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="alert alert-secondary">No hay unidades registradas en este paso.</div>
+  {% endif %}
+
+</div>
+{% endblock %}

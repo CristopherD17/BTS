@@ -1,0 +1,223 @@
+{% extends 'layout.html' %}
+{% block title %}LCVD en curso{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="m-0 text-light">
+      <i class="fa-solid fa-industry me-2"></i>LCVD - Batch en curso
+    </h3>
+  </div>
+
+  <div class="card bg-dark text-light border border-secondary shadow mb-3">
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-12 col-md-4">
+          <div class="text-secondary">Órdenes en batch</div>
+          <div class="fs-5 fw-bold">{{ unidades|length }}</div>
+        </div>
+        <div class="col-12 col-md-4">
+          <div class="text-secondary">Total de bines</div>
+          <div class="fs-5 fw-bold">{{ total_bines }}</div>
+        </div>
+        <div class="col-12 col-md-4">
+          <div class="text-secondary">Estado</div>
+          {% if inicio_ciclo_utc %}
+            {% if lcvd_paused_batch %}
+              <span class="badge bg-secondary">En pausa</span>
+            {% else %}
+              <span class="badge bg-warning text-dark">En curso</span>
+            {% endif %}
+          {% else %}
+            <span class="badge bg-warning text-dark">Listo para iniciar</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if inicio_ciclo_utc %}
+    <div class="card bg-dark text-light border border-secondary shadow mb-4">
+      <div class="card-body d-flex flex-column flex-md-row justify-content-between align-items-center">
+
+        <div>
+          <div class="text-secondary mb-1">Tiempo transcurrido</div>
+          <div id="timer" class="display-6">00:00:00</div>
+          <small class="text-secondary">
+            Inicio ciclo: {{ inicio_ciclo_utc|pretty_dt }}
+          </small>
+          {% if lcvd_paused_batch %}
+          <div class="small text-warning mt-2">
+            <i class="fa-solid fa-pause me-1"></i>Ciclo en pausa
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-3 mt-md-0">
+          <form id="form-lcvd-pause-batch" method="POST" action="{{ url_for('lcvd_pause_batch') }}">
+            <button type="submit" class="btn btn-outline-warning btn-lg" {% if lcvd_paused_batch %}disabled{% endif %}>
+              <i class="fa-solid fa-pause me-2"></i>Pausar
+            </button>
+          </form>
+
+          <form id="form-lcvd-resume-batch" method="POST" action="{{ url_for('lcvd_resume_batch') }}">
+            <button type="submit" class="btn btn-outline-info btn-lg" {% if not lcvd_paused_batch %}disabled{% endif %}>
+              <i class="fa-solid fa-play me-2"></i>Reanudar
+            </button>
+          </form>
+
+          <form id="form-lcvd-abort-batch"
+                method="POST"
+                action="{{ url_for('lcvd_abort_batch') }}"
+                onsubmit="return confirm('¿Abortar el batch LCVD completo?');">
+            <button type="submit" class="btn btn-outline-danger btn-lg">
+              <i class="fa-solid fa-ban me-2"></i>Abortar
+            </button>
+          </form>
+
+          <form id="form-lcvd-finish-batch" method="POST" action="{{ url_for('lcvd_finish_batch') }}">
+            <button type="submit" class="btn btn-outline-success btn-lg">
+              <i class="fa-solid fa-flag-checkered me-2"></i>Finalizar ciclo
+            </button>
+          </form>
+        </div>
+
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="row g-3">
+    {% for u in unidades %}
+    <div class="col-12 col-md-6 col-xl-4">
+      <div class="card bg-dark text-light border border-secondary shadow h-100">
+        <div class="card-header">
+          <div class="fw-bold">
+            Unidad #{{ u.id }}
+          </div>
+          <div class="small text-secondary">
+            Lote {{ u.numero_lote }} • Orden {{ u.numero_orden }}
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <span class="badge bg-secondary">Turno: {{ u.turno or '—' }}</span>
+            <span class="badge bg-secondary">Bines: {{ u.cantidad_bines if u.cantidad_bines is not none else '—' }}</span>
+            <span class="badge bg-secondary">Fam: {{ u.familia or '—' }}</span>
+            <span class="badge bg-secondary">Empaque: {{ u.empaque or '—' }}</span>
+            <span class="badge bg-secondary">Size: {{ u.size or '—' }}</span>
+          </div>
+
+          <div class="fw-bold text-light mb-2">Bines ejecutándose en esta orden</div>
+
+          {% if u.bines_codigos and u.bines_codigos|length > 0 %}
+            <div class="d-flex flex-wrap gap-2">
+              {% for code in u.bines_codigos %}
+                <span class="badge bg-info text-dark">{{ code }}</span>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="small text-secondary">No hay bines asignados visibles para esta orden.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if inicio_ciclo_utc %}
+<script>
+(function(){
+  const startIso = "{{ inicio_ciclo_utc }}";
+  const start = new Date(startIso);
+  const timerEl = document.getElementById('timer');
+
+  const formPause  = document.getElementById('form-lcvd-pause-batch');
+  const formResume = document.getElementById('form-lcvd-resume-batch');
+  const formAbort  = document.getElementById('form-lcvd-abort-batch');
+  const formFinish = document.getElementById('form-lcvd-finish-batch');
+
+  let alreadyTriggered = false;
+
+  let paused = {{ 'true' if lcvd_paused_batch|default(false) else 'false' }};
+  let pauseStartedIso = {{ lcvd_paused_started_utc|tojson if lcvd_paused_started_utc|default(None) else 'null' }};
+  let pauseTotalSec = {{ (lcvd_pause_total_s|default(0))|int }};
+
+  function fmt(n){ return n < 10 ? '0'+n : ''+n; }
+
+  function tick(){
+    const now = new Date();
+
+    let totalSec = Math.max(0, Math.floor((now - start) / 1000));
+    totalSec -= pauseTotalSec;
+
+    if (paused && pauseStartedIso) {
+      const pauseStart = new Date(pauseStartedIso);
+      const pausaActual = Math.max(0, Math.floor((now - pauseStart) / 1000));
+      totalSec -= pausaActual;
+    }
+
+    if (totalSec < 0) totalSec = 0;
+
+    const hh = Math.floor(totalSec / 3600);
+    const mm = Math.floor((totalSec % 3600) / 60);
+    const ss = totalSec % 60;
+    timerEl.textContent = `${fmt(hh)}:${fmt(mm)}:${fmt(ss)}`;
+  }
+
+  async function leerControlPLC() {
+    const res = await fetch("{{ url_for('plc_cmd_lcvd_control') }}", { cache: "no-store" });
+    const data = await res.json();
+    return { res, data };
+  }
+
+  async function escucharControlPLC() {
+    if (alreadyTriggered) return;
+
+    try {
+      const { res, data } = await leerControlPLC();
+
+      if (res.ok && data && data.ok) {
+        if (data.abort === true && formAbort) {
+          alreadyTriggered = true;
+          formAbort.submit();
+          return;
+        }
+
+        if (data.finish === true && formFinish) {
+          alreadyTriggered = true;
+          formFinish.submit();
+          return;
+        }
+
+        if (data.pause === true && formPause && !paused) {
+          alreadyTriggered = true;
+          formPause.submit();
+          return;
+        }
+
+        if (data.resume === true && formResume && paused) {
+          alreadyTriggered = true;
+          formResume.submit();
+          return;
+        }
+      }
+    } catch (e) {
+      console.log("Error leyendo plc_cmd_lcvd_control:", e);
+    }
+
+    setTimeout(escucharControlPLC, 500);
+  }
+
+  tick();
+  setInterval(tick, 1000);
+  setTimeout(escucharControlPLC, 700);
+})();
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,443 @@
+{% extends 'layout.html' %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+  <!-- Encabezado -->
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-3">
+    <div>
+      <h2 class="text-light m-0">{{ _("Welcome") }}, {{ nombre }}!</h2>
+      <div class="text-secondary small">
+        Vista Kanban para pantalla grande (ciclos en ejecución).
+      </div>
+    </div>
+  </div>
+
+  <!-- Botones de pasos (opcional: lo dejo, pero compacto) -->
+  <div class="row g-2 justify-content-center mb-3">
+    {% for paso in pasos %}
+      <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+        <a href="{{ url_for('ver_paso', nombre_paso=paso) }}"
+           class="btn btn-outline-light w-100 py-2">
+          <i class="fas fa-box-open me-2"></i>{{ paso }}
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+
+  {# ===========================
+     KANBAN BOARD (BIG SCREEN)
+     =========================== #}
+  <div class="kanban-board">
+
+    <!-- LCVD -->
+    <section class="kanban-col">
+      <header class="kanban-col-header">
+        <div class="d-flex align-items-center gap-2">
+          <i class="fa-solid fa-play"></i>
+          <span class="fw-semibold">LCVD</span>
+        </div>
+        <span class="badge bg-success">
+          {{ lcvd_activos|length if lcvd_activos else 0 }}
+        </span>
+      </header>
+
+      <div class="kanban-col-body">
+        {% if lcvd_activos and lcvd_activos|length > 0 %}
+          {% for c in lcvd_activos %}
+            <article class="kanban-card">
+              <div class="kanban-card-title">
+                {{ _("unit") }} #{{ c.id }}
+              </div>
+
+              <div class="kanban-card-meta">
+                {{ _("lote") }} {{ c.numero_lote }} · {{ _("orden") }} {{ c.numero_orden }}
+              </div>
+
+              <div class="kanban-card-row">
+                <span class="text-secondary small">{{ _("cycle_start") }}:</span>
+                <span class="small">{{ c.inicio|pretty_dt }}</span>
+              </div>
+
+              <div class="kanban-card-footer">
+                <span class="timer fw-bold text-info"
+                      id="timer-lcvd-{{ c.id }}"
+                      data-start="{{ c.inicio|tojson }}">00:00:00</span>
+
+                <a class="btn btn-outline-success btn-sm"
+                   href="{{ url_for('lcvd_en_curso', id_unidad=c.id) }}">
+                  <i class="fa-solid fa-stopwatch me-1"></i>{{ _("view_cycle") }}
+                </a>
+              </div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <div class="kanban-empty">Sin ciclos activos</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- UPS -->
+    <section class="kanban-col">
+      <header class="kanban-col-header">
+        <div class="d-flex align-items-center gap-2">
+          <i class="fa-solid fa-bolt"></i>
+          <span class="fw-semibold">UPS</span>
+        </div>
+        <span class="badge bg-success">
+          {{ ups_activos|length if ups_activos else 0 }}
+        </span>
+      </header>
+
+      <div class="kanban-col-body">
+        {% if ups_activos and ups_activos|length > 0 %}
+          {% for c in ups_activos %}
+            <article class="kanban-card">
+              <div class="kanban-card-title">
+                {{ _("unit") }} #{{ c.id }}
+              </div>
+
+              <div class="kanban-card-meta">
+                {{ _("lote") }} {{ c.numero_lote }} · {{ _("orden") }} {{ c.numero_orden }}
+              </div>
+
+              <div class="kanban-card-row">
+                <span class="text-secondary small">{{ _("cycle_start") }}:</span>
+                <span class="small">{{ c.inicio|pretty_dt }}</span>
+              </div>
+
+              <div class="kanban-card-footer">
+                <span class="timer fw-bold text-info"
+                      id="timer-ups-{{ c.id }}"
+                      data-start="{{ c.inicio|tojson }}">00:00:00</span>
+
+                <a class="btn btn-outline-success btn-sm"
+                   href="{{ url_for('ups_en_curso', id_unidad=c.id) }}">
+                  <i class="fa-solid fa-stopwatch me-1"></i>{{ _("view_cycle") }}
+                </a>
+              </div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <div class="kanban-empty">Sin ciclos activos</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- Aleación -->
+    <section class="kanban-col">
+      <header class="kanban-col-header">
+        <div class="d-flex align-items-center gap-2">
+          <i class="fa-solid fa-fire-flame-curved"></i>
+          <span class="fw-semibold">Aleación Secundaria</span>
+        </div>
+        <span class="badge bg-success">
+          {{ aleacion_activos|length if aleacion_activos else 0 }}
+        </span>
+      </header>
+
+      <div class="kanban-col-body">
+        {% if aleacion_activos and aleacion_activos|length > 0 %}
+          {% for c in aleacion_activos %}
+            <article class="kanban-card">
+              <div class="kanban-card-title">
+                {{ _("unit") }} #{{ c.id }}
+              </div>
+
+              <div class="kanban-card-meta">
+                {{ _("lote") }} {{ c.numero_lote }} · {{ _("orden") }} {{ c.numero_orden }}
+              </div>
+
+              <div class="kanban-card-row">
+                <span class="text-secondary small">{{ _("cycle_start") }}:</span>
+                <span class="small">{{ c.inicio|pretty_dt }}</span>
+              </div>
+
+              <div class="kanban-card-footer">
+                <span class="timer fw-bold text-info"
+                      id="timer-aleacion-{{ c.id }}"
+                      data-start="{{ c.inicio|tojson }}">00:00:00</span>
+
+                <a class="btn btn-outline-success btn-sm"
+                   href="{{ url_for('proceso_en_curso', id_unidad=c.id, paso='Aleacion Secundaria') }}">
+                  <i class="fa-solid fa-stopwatch me-1"></i>{{ _("view_cycle") }}
+                </a>
+              </div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <div class="kanban-empty">Sin ciclos activos</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- Dry Cell -->
+    <section class="kanban-col">
+      <header class="kanban-col-header">
+        <div class="d-flex align-items-center gap-2">
+          <i class="fa-solid fa-temperature-high"></i>
+          <span class="fw-semibold">Dry Cell</span>
+        </div>
+        <span class="badge bg-success">
+          {{ dry_cell_activos|length if dry_cell_activos else 0 }}
+        </span>
+      </header>
+
+      <div class="kanban-col-body">
+        {% if dry_cell_activos and dry_cell_activos|length > 0 %}
+          {% for c in dry_cell_activos %}
+            <article class="kanban-card">
+              <div class="kanban-card-title">
+                {{ _("unit") }} #{{ c.id }}
+              </div>
+
+              <div class="kanban-card-meta">
+                {{ _("Lote") }} {{ c.numero_lote }} · {{ _("Orden") }} {{ c.numero_orden }}
+              </div>
+
+              <div class="kanban-card-row">
+                <span class="text-secondary small">{{ _("Inicio ciclo") }}:</span>
+                <span class="small">{{ c.inicio|pretty_dt }}</span>
+              </div>
+
+              <div class="kanban-card-footer">
+                <span class="timer fw-bold text-info"
+                      id="timer-drycell-{{ c.id }}"
+                      data-start="{{ c.inicio|tojson }}">00:00:00</span>
+
+                <a class="btn btn-outline-success btn-sm"
+                   href="{{ url_for('proceso_en_curso', id_unidad=c.id, paso='Dry Cell') }}">
+                  <i class="fa-solid fa-stopwatch me-1"></i>{{ _("Ver ciclo") }}
+                </a>
+              </div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <div class="kanban-empty">Sin ciclos activos</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- WIP LCVD -->
+    <section class="kanban-col">
+      <header class="kanban-col-header">
+        <div class="d-flex align-items-center gap-2">
+          <i class="fa-solid fa-boxes-stacked"></i>
+          <span class="fw-semibold">WIP LCVD</span>
+        </div>
+        <span class="badge bg-success">
+          {{ wip_lcvd_activos|length if wip_lcvd_activos else 0 }}
+        </span>
+      </header>
+
+      <div class="kanban-col-body">
+        {% if wip_lcvd_activos and wip_lcvd_activos|length > 0 %}
+          {% for c in wip_lcvd_activos %}
+            <article class="kanban-card">
+              <div class="kanban-card-title">
+                {{ _("Unit") }} #{{ c.id }}
+              </div>
+
+              <div class="kanban-card-meta">
+                {{ _("Lote") }} {{ c.numero_lote }} · {{ _("Orden") }} {{ c.numero_orden }}
+              </div>
+
+              <div class="kanban-card-row">
+                <span class="text-secondary small">{{ _("Inicio ciclo") }}:</span>
+                <span class="small">{{ c.inicio|pretty_dt }}</span>
+              </div>
+
+              <div class="kanban-card-footer">
+                <span class="timer fw-bold text-info"
+                      id="timer-wiplcvd-{{ c.id }}"
+                      data-start="{{ c.inicio|tojson }}">00:00:00</span>
+
+                <a class="btn btn-outline-success btn-sm"
+                   href="{{ url_for('wip_lcvd_en_curso', id_unidad=c.id) }}">
+                  <i class="fa-solid fa-stopwatch me-1"></i>{{ _("Ver ciclo") }}
+                </a>
+              </div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <div class="kanban-empty">Sin ciclos activos</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- Holding Chamber -->
+    <section class="kanban-col">
+      <header class="kanban-col-header">
+        <div class="d-flex align-items-center gap-2">
+          <i class="fa-solid fa-boxes-stacked"></i>
+          <span class="fw-semibold">Holding Chamber</span>
+        </div>
+        <span class="badge bg-success">
+          {{ holding_chamber_activos|length if holding_chamber_activos else 0 }}
+        </span>
+      </header>
+
+      <div class="kanban-col-body">
+        {% if holding_chamber_activos and holding_chamber_activos|length > 0 %}
+          {% for c in holding_chamber_activos %}
+            <article class="kanban-card">
+              <div class="kanban-card-title">
+                {{ _("Unit") }} #{{ c.id }}
+              </div>
+
+              <div class="kanban-card-meta">
+                {{ _("Lote") }} {{ c.numero_lote }} · {{ _("Orden") }} {{ c.numero_orden }}
+              </div>
+
+              <div class="kanban-card-row">
+                <span class="text-secondary small">{{ _("Inicio ciclo") }}:</span>
+                <span class="small">{{ c.inicio|pretty_dt }}</span>
+              </div>
+
+              <div class="kanban-card-footer">
+                <span class="timer fw-bold text-info"
+                      id="timer-holding-{{ c.id }}"
+                      data-start="{{ c.inicio|tojson }}">00:00:00</span>
+
+                <a class="btn btn-outline-success btn-sm"
+                   href="{{ url_for('holding_chamber_en_curso', id_unidad=c.id) }}">
+                  <i class="fa-solid fa-stopwatch me-1"></i>{{ _("Ver ciclo") }}
+                </a>
+              </div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <div class="kanban-empty">Sin ciclos activos</div>
+        {% endif %}
+      </div>
+    </section>
+
+  </div>  {# /kanban-board #}
+
+</div>
+
+<style>
+  body { background-color: #222; color: #fff; }
+  .btn-outline-light:hover { color: #222; background-color: #fff; }
+
+  /* ===== Kanban layout ===== */
+  .kanban-board{
+    display: grid;
+    gap: 14px;
+    /* Para pantallas grandes: todas las columnas visibles */
+    grid-template-columns: repeat(6, minmax(260px, 1fr));
+    align-items: start;
+  }
+
+  /* En pantallas medianas, baja a 3 columnas por fila */
+  @media (max-width: 1400px){
+    .kanban-board{ grid-template-columns: repeat(3, minmax(260px, 1fr)); }
+  }
+
+  /* En pantallas pequeñas, 1 columna */
+  @media (max-width: 768px){
+    .kanban-board{ grid-template-columns: 1fr; }
+  }
+
+  .kanban-col{
+    background: rgba(0,0,0,.25);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 10px 25px rgba(0,0,0,.18);
+  }
+
+  .kanban-col-header{
+    padding: 10px 12px;
+    background: rgba(0,0,0,.35);
+    border-bottom: 1px solid rgba(255,255,255,.12);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .kanban-col-body{
+    padding: 10px;
+    /* importante para pantalla grande: cada columna scrollea por dentro */
+    max-height: 68vh;
+    overflow-y: auto;
+  }
+
+  .kanban-card{
+    background: rgba(0,0,0,.55);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 12px;
+    padding: 10px 10px;
+    margin-bottom: 10px;
+  }
+
+  .kanban-card-title{ font-weight: 700; }
+  .kanban-card-meta{ color: #b8b8b8; font-size: .9rem; }
+
+  .kanban-card-row{
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 6px;
+  }
+
+  .kanban-card-footer{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .kanban-empty{
+    color: #9aa0a6;
+    font-size: .95rem;
+    padding: 10px;
+    opacity: .9;
+  }
+</style>
+{% endblock %}
+
+{% block scripts %}
+{% set has_any =
+    (lcvd_activos and lcvd_activos|length>0)
+ or (ups_activos and ups_activos|length>0)
+ or (aleacion_activos and aleacion_activos|length>0)
+ or (dry_cell_activos and dry_cell_activos|length>0)
+ or (wip_lcvd_activos and wip_lcvd_activos|length>0)
+ or (holding_chamber_activos and holding_chamber_activos|length>0)
+%}
+
+{% if has_any %}
+<script>
+(function(){
+  function fmt(n){ return n < 10 ? '0'+n : ''+n; }
+
+  function renderTimer(el){
+    const startIso = el.dataset.start;
+    const start = new Date(startIso);
+    if (isNaN(start)) return;
+
+    function tick(){
+      const now = new Date();
+      const totalSec = Math.max(0, Math.floor((now - start)/1000));
+      const hh = Math.floor(totalSec/3600);
+      const mm = Math.floor((totalSec%3600)/60);
+      const ss = totalSec%60;
+      el.textContent = `${fmt(hh)}:${fmt(mm)}:${fmt(ss)}`;
+    }
+
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  document.querySelectorAll('.timer[data-start]').forEach(renderTimer);
+
+  // ✅ Opcional para pantalla grande (si quieres que refresque solo cada X tiempo):
+  // setInterval(() => location.reload(), 30000); // 30s
+})();
+</script>
+{% endif %}
+{% endblock %}

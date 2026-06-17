@@ -1,0 +1,418 @@
+{% extends 'layout.html' %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <!-- Encabezado -->
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+    <div>
+      <h2 class="text-light m-0">{{ _("Welcome") }}, {{ nombre }}!</h2>
+    </div>
+  </div>
+
+  <h2 class="mb-4 text-center text-light">{{ _("Traceability System") }}</h2>
+
+  <!-- Grid de pasos -->
+  <div class="row justify-content-center">
+    {% for paso in pasos %}
+      <div class="col-10 col-sm-6 col-md-4 col-lg-3 mb-3">
+        <a href="{{ url_for('ver_paso', nombre_paso=paso) }}"
+           class="btn btn-outline-light w-100 py-3 fs-5">
+          <i class="fas fa-box-open me-2"></i>{{ paso }}
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+
+  {# ==========================================================
+     OPCIÓN COMPACTA: UN SOLO GRID + FILTRO POR "CHIPS"
+     ========================================================== #}
+
+  {% set total_activos =
+      (lcvd_activos|length if lcvd_activos else 0)
+    + (ups_activos|length if ups_activos else 0)
+    + (aleacion_activos|length if aleacion_activos else 0)
+    + (dry_cell_activos|length if dry_cell_activos else 0)
+    + (wip_lcvd_activos|length if wip_lcvd_activos else 0)
+    + (holding_chamber_activos|length if holding_chamber_activos else 0)
+  %}
+
+  {% if total_activos > 0 %}
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center mt-4 mb-2">
+      <h5 class="text-light m-0">
+        <i class="fa-solid fa-stopwatch me-2"></i>Ciclos en ejecución
+        <span class="badge bg-success ms-2">{{ total_activos }}</span>
+      </h5>
+
+      <!-- Chips / filtros -->
+      <div class="mt-3 mt-lg-0 d-flex flex-wrap gap-2" id="chips-filtro">
+        <button type="button" class="btn btn-sm btn-outline-light chip active" data-filter="all">
+          Todos
+          <span class="badge bg-success ms-1">{{ total_activos }}</span>
+        </button>
+
+        {% if lcvd_activos and lcvd_activos|length > 0 %}
+          <button type="button" class="btn btn-sm btn-outline-light chip" data-filter="LCVD">
+            LCVD <span class="badge bg-success ms-1">{{ lcvd_activos|length }}</span>
+          </button>
+        {% endif %}
+
+        {% if ups_activos and ups_activos|length > 0 %}
+          <button type="button" class="btn btn-sm btn-outline-light chip" data-filter="UPS">
+            UPS <span class="badge bg-success ms-1">{{ ups_activos|length }}</span>
+          </button>
+        {% endif %}
+
+        {% if aleacion_activos and aleacion_activos|length > 0 %}
+          <button type="button" class="btn btn-sm btn-outline-light chip" data-filter="Aleacion Secundaria">
+            Aleación <span class="badge bg-success ms-1">{{ aleacion_activos|length }}</span>
+          </button>
+        {% endif %}
+
+        {% if dry_cell_activos and dry_cell_activos|length > 0 %}
+          <button type="button" class="btn btn-sm btn-outline-light chip" data-filter="Dry Cell">
+            Dry Cell <span class="badge bg-success ms-1">{{ dry_cell_activos|length }}</span>
+          </button>
+        {% endif %}
+
+        {% if wip_lcvd_activos and wip_lcvd_activos|length > 0 %}
+          <button type="button" class="btn btn-sm btn-outline-light chip" data-filter="WIP LCVD">
+            WIP LCVD <span class="badge bg-success ms-1">{{ wip_lcvd_activos|length }}</span>
+          </button>
+        {% endif %}
+
+        {% if holding_chamber_activos and holding_chamber_activos|length > 0 %}
+          <button type="button" class="btn btn-sm btn-outline-light chip" data-filter="Holding Chamber">
+            Holding <span class="badge bg-success ms-1">{{ holding_chamber_activos|length }}</span>
+          </button>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- GRID ÚNICO -->
+    <div class="row g-3" id="grid-activos">
+
+      {# ---------- LCVD ---------- #}
+      {% if lcvd_activos %}
+        {% for c in lcvd_activos %}
+          <div class="col-12 col-sm-6 col-lg-4 col-xl-3 ciclo-card" data-step="LCVD">
+            <div class="card bg-dark text-light shadow h-100">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="fw-bold">LCVD — {{ _("unit") }} #{{ c.id }}</div>
+                    <div class="text-secondary small">
+                      {{ _("lote") }} {{ c.numero_lote }} / {{ _("orden") }} {{ c.numero_orden }}
+                    </div>
+                  </div>
+                  <span class="badge bg-success">{{ _("En curso") }}</span>
+                </div>
+
+                <hr class="border-secondary">
+
+                <div class="small text-secondary">
+                  {{ _("cycle_start") }}: {{ c.inicio|pretty_dt }}
+                </div>
+
+                <div class="mt-2 d-flex justify-content-between align-items-center">
+                  <span id="timer-lcvd-{{ c.id }}" class="fw-bold text-info">00:00:00</span>
+                  <a href="{{ url_for('lcvd_en_curso', id_unidad=c.id) }}"
+                     class="btn btn-outline-success btn-sm">
+                    <i class="fa-solid fa-stopwatch me-1"></i>{{ _("view_cycle") }}
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      {# ---------- UPS ---------- #}
+      {% if ups_activos %}
+        {% for c in ups_activos %}
+          <div class="col-12 col-sm-6 col-lg-4 col-xl-3 ciclo-card" data-step="UPS">
+            <div class="card bg-dark text-light shadow h-100">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="fw-bold">UPS — {{ _("unit") }} #{{ c.id }}</div>
+                    <div class="text-secondary small">
+                      {{ _("lote") }} {{ c.numero_lote }} / {{ _("orden") }} {{ c.numero_orden }}
+                    </div>
+                  </div>
+                  <span class="badge bg-success">{{ _("En curso") }}</span>
+                </div>
+
+                <hr class="border-secondary">
+
+                <div class="small text-secondary">
+                  {{ _("cycle_start") }}: {{ c.inicio|pretty_dt }}
+                </div>
+
+                <div class="mt-2 d-flex justify-content-between align-items-center">
+                  <span id="timer-ups-{{ c.id }}" class="fw-bold text-info">00:00:00</span>
+                  <a href="{{ url_for('ups_en_curso', id_unidad=c.id) }}"
+                     class="btn btn-outline-success btn-sm">
+                    <i class="fa-solid fa-stopwatch me-1"></i>{{ _("view_cycle") }}
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      {# ---------- ALEACIÓN ---------- #}
+      {% if aleacion_activos %}
+        {% for c in aleacion_activos %}
+          <div class="col-12 col-sm-6 col-lg-4 col-xl-3 ciclo-card" data-step="Aleacion Secundaria">
+            <div class="card bg-dark text-light shadow h-100">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="fw-bold">Aleación — {{ _("unit") }} #{{ c.id }}</div>
+                    <div class="text-secondary small">
+                      {{ _("lote") }} {{ c.numero_lote }} / {{ _("orden") }} {{ c.numero_orden }}
+                    </div>
+                  </div>
+                  <span class="badge bg-success">{{ _("En curso") }}</span>
+                </div>
+
+                <hr class="border-secondary">
+
+                <div class="small text-secondary">
+                  {{ _("cycle_start") }}: {{ c.inicio|pretty_dt }}
+                </div>
+
+                <div class="mt-2 d-flex justify-content-between align-items-center">
+                  <span id="timer-aleacion-{{ c.id }}" class="fw-bold text-info">00:00:00</span>
+                  <a href="{{ url_for('proceso_en_curso', id_unidad=c.id, paso='Aleacion Secundaria') }}"
+                     class="btn btn-outline-success btn-sm">
+                    <i class="fa-solid fa-stopwatch me-1"></i>{{ _("view_cycle") }}
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      {# ---------- DRY CELL ---------- #}
+      {% if dry_cell_activos %}
+        {% for c in dry_cell_activos %}
+          <div class="col-12 col-sm-6 col-lg-4 col-xl-3 ciclo-card" data-step="Dry Cell">
+            <div class="card bg-dark text-light shadow h-100">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="fw-bold">Dry Cell — {{ _("unit") }} #{{ c.id }}</div>
+                    <div class="text-secondary small">
+                      {{ _("Lote") }} {{ c.numero_lote }} / {{ _("Orden") }} {{ c.numero_orden }}
+                    </div>
+                  </div>
+                  <span class="badge bg-success">{{ _("En curso") }}</span>
+                </div>
+
+                <hr class="border-secondary">
+
+                <div class="small text-secondary">
+                  {{ _("Inicio ciclo") }}: {{ c.inicio|pretty_dt }}
+                </div>
+
+                <div class="mt-2 d-flex justify-content-between align-items-center">
+                  <span id="timer-drycell-{{ c.id }}" class="fw-bold text-info">00:00:00</span>
+                  <a href="{{ url_for('proceso_en_curso', id_unidad=c.id, paso='Dry Cell') }}"
+                     class="btn btn-outline-success btn-sm">
+                    <i class="fa-solid fa-stopwatch me-1"></i>{{ _("Ver ciclo") }}
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      {# ---------- WIP LCVD ---------- #}
+      {% if wip_lcvd_activos %}
+        {% for c in wip_lcvd_activos %}
+          <div class="col-12 col-sm-6 col-lg-4 col-xl-3 ciclo-card" data-step="WIP LCVD">
+            <div class="card bg-dark text-light shadow h-100">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="fw-bold">WIP LCVD — {{ _("Unit") }} #{{ c.id }}</div>
+                    <div class="text-secondary small">
+                      {{ _("Lote") }} {{ c.numero_lote }} / {{ _("Orden") }} {{ c.numero_orden }}
+                    </div>
+                  </div>
+                  <span class="badge bg-success">{{ _("En curso") }}</span>
+                </div>
+
+                <hr class="border-secondary">
+
+                <div class="small text-secondary">
+                  {{ _("Inicio ciclo") }}: {{ c.inicio|pretty_dt }}
+                </div>
+
+                <div class="mt-2 d-flex justify-content-between align-items-center">
+                  <span id="timer-wiplcvd-{{ c.id }}" class="fw-bold text-info">00:00:00</span>
+                  <a href="{{ url_for('wip_lcvd_en_curso', id_unidad=c.id) }}"
+                     class="btn btn-outline-success btn-sm">
+                    <i class="fa-solid fa-stopwatch me-1"></i>{{ _("Ver ciclo") }}
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      {# ---------- HOLDING CHAMBER ---------- #}
+      {% if holding_chamber_activos %}
+        {% for c in holding_chamber_activos %}
+          <div class="col-12 col-sm-6 col-lg-4 col-xl-3 ciclo-card" data-step="Holding Chamber">
+            <div class="card bg-dark text-light shadow h-100">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="fw-bold">Holding — {{ _("Unit") }} #{{ c.id }}</div>
+                    <div class="text-secondary small">
+                      {{ _("Lote") }} {{ c.numero_lote }} / {{ _("Orden") }} {{ c.numero_orden }}
+                    </div>
+                  </div>
+                  <span class="badge bg-success">{{ _("En curso") }}</span>
+                </div>
+
+                <hr class="border-secondary">
+
+                <div class="small text-secondary">
+                  {{ _("Inicio ciclo") }}: {{ c.inicio|pretty_dt }}
+                </div>
+
+                <div class="mt-2 d-flex justify-content-between align-items-center">
+                  <span id="timer-holding-{{ c.id }}" class="fw-bold text-info">00:00:00</span>
+                  <a href="{{ url_for('holding_chamber_en_curso', id_unidad=c.id) }}"
+                     class="btn btn-outline-success btn-sm">
+                    <i class="fa-solid fa-stopwatch me-1"></i>{{ _("Ver ciclo") }}
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      {% endif %}
+
+    </div>
+  {% endif %}
+
+</div>
+
+<style>
+  body { background-color: #222; color: #fff; }
+  .btn-outline-light:hover { color: #222; background-color: #fff; }
+
+  /* chips */
+  .chip.active{
+    background: rgba(255,255,255,.12);
+    border-color: rgba(255,255,255,.55);
+  }
+</style>
+{% endblock %}
+
+{% block scripts %}
+{% if (lcvd_activos and lcvd_activos|length>0)
+   or (ups_activos and ups_activos|length>0)
+   or (aleacion_activos and aleacion_activos|length>0)
+   or (wip_lcvd_activos and wip_lcvd_activos|length>0)
+   or (holding_chamber_activos and holding_chamber_activos|length>0)
+   or (dry_cell_activos and dry_cell_activos|length>0) %}
+
+<script>
+function fmt(n){ return n < 10 ? '0' + n : '' + n; }
+
+/* ====== TIMERS ====== */
+const timers = [
+  {% if lcvd_activos %}
+    {% for c in lcvd_activos %}
+      { prefix: "timer-lcvd-", id: {{ c.id }}, startIso: {{ c.inicio|tojson }} },
+    {% endfor %}
+  {% endif %}
+  {% if ups_activos %}
+    {% for c in ups_activos %}
+      { prefix: "timer-ups-", id: {{ c.id }}, startIso: {{ c.inicio|tojson }} },
+    {% endfor %}
+  {% endif %}
+  {% if aleacion_activos %}
+    {% for c in aleacion_activos %}
+      { prefix: "timer-aleacion-", id: {{ c.id }}, startIso: {{ c.inicio|tojson }} },
+    {% endfor %}
+  {% endif %}
+  {% if dry_cell_activos %}
+    {% for c in dry_cell_activos %}
+      { prefix: "timer-drycell-", id: {{ c.id }}, startIso: {{ c.inicio|tojson }} },
+    {% endfor %}
+  {% endif %}
+  {% if wip_lcvd_activos %}
+    {% for c in wip_lcvd_activos %}
+      { prefix: "timer-wiplcvd-", id: {{ c.id }}, startIso: {{ c.inicio|tojson }} },
+    {% endfor %}
+  {% endif %}
+  {% if holding_chamber_activos %}
+    {% for c in holding_chamber_activos %}
+      { prefix: "timer-holding-", id: {{ c.id }}, startIso: {{ c.inicio|tojson }} },
+    {% endfor %}
+  {% endif %}
+].filter(Boolean);
+
+timers.forEach((t) => {
+  const start = new Date(t.startIso);
+  const el = document.getElementById(t.prefix + t.id);
+  if (!el || isNaN(start)) return;
+
+  function tick(){
+    const now = new Date();
+    const totalSec = Math.max(0, Math.floor((now - start) / 1000));
+    const hh = Math.floor(totalSec / 3600);
+    const mm = Math.floor((totalSec % 3600) / 60);
+    const ss = totalSec % 60;
+    el.textContent = `${fmt(hh)}:${fmt(mm)}:${fmt(ss)}`;
+  }
+
+  tick();
+  setInterval(tick, 1000);
+});
+
+/* ====== FILTRO POR CHIPS ====== */
+(function(){
+  const chips = document.querySelectorAll('#chips-filtro .chip');
+  const cards = document.querySelectorAll('#grid-activos .ciclo-card');
+
+  function setActive(btn){
+    chips.forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  function applyFilter(step){
+    cards.forEach(card => {
+      const s = card.getAttribute('data-step');
+      const show = (step === 'all') || (s === step);
+      card.style.display = show ? '' : 'none';
+    });
+  }
+
+  chips.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const step = btn.getAttribute('data-filter');
+      setActive(btn);
+      applyFilter(step);
+    });
+  });
+
+  // default: all
+  applyFilter('all');
+})();
+</script>
+{% endif %}
+{% endblock %}

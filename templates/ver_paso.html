@@ -1,0 +1,848 @@
+{% extends 'layout.html' %}
+{% block title %}Paso: {{ nombre_paso }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h3 class="m-0">
+      <i class="fas fa-box-open me-2"></i>
+      Paso: {{ nombre_paso_label|default(nombre_paso) }}
+    </h3>
+
+    <div class="d-flex gap-2 flex-wrap">
+      <a class="btn btn-outline-light" href="{{ url_for('dashboard') }}">
+        <i class="fa-solid fa-arrow-left me-2"></i>Volver
+      </a>
+
+      {% if nombre_paso in ['Aleacion Secundaria', 'Aireacion Secundaria', 'Aireación Secundaria', 'Dry Cell'] %}
+        <a class="btn btn-outline-danger" href="{{ url_for('ordenes_invitro_required') }}">
+          <i class="fa-solid fa-vial-circle-check me-2"></i>Invitro Required
+        </a>
+
+        {% if nombre_paso in ['Aleacion Secundaria', 'Aireacion Secundaria', 'Aireación Secundaria'] %}
+          <a class="btn btn-outline-danger" href="{{ url_for('ordenes_eto_required') }}">
+            <i class="fa-solid fa-flask-vial me-2"></i>ETO Required
+          </a>
+        {% endif %}
+      {% endif %}
+
+      {% if nivel_logueado != 'Consulta' %}
+        {% if nombre_paso == 'LCVD' %}
+          <a class="btn btn-outline-primary" href="{{ url_for('lcvd_registrar_multi') }}">
+            <i class="fa-solid fa-layer-group me-2"></i>Registrar (Multi-orden)
+          </a>
+
+          {% if lcvd_batch_pendiente %}
+            {% if not lcvd_bines_ok_batch %}
+              <a class="btn btn-outline-warning" href="{{ url_for('lcvd_bines_batch') }}">
+                <i class="fa-solid fa-barcode me-2"></i>Continuar escaneo de bines
+              </a>
+            {% else %}
+              <a class="btn btn-outline-success" href="{{ url_for('lcvd_ready_batch') }}">
+                <i class="fa-solid fa-play me-2"></i>Ir a Ready Batch
+              </a>
+            {% endif %}
+          {% endif %}
+        {% else %}
+          <a class="btn btn-outline-primary" href="{{ url_for('registrar_unidad', paso=nombre_paso) }}">
+            <i class="fa-solid fa-plus me-2"></i>Registrar unidad
+          </a>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  {% if nombre_paso == 'LCVD' and lcvd_batch_pendiente and not lcvd_bines_ok_batch %}
+    <div class="alert alert-warning">
+      Tienes un batch LCVD pendiente. Primero valida los bines para poder iniciar el ciclo.
+    </div>
+  {% endif %}
+
+  {% if nombre_paso == PASO_HOLDING_CHAMBER or nombre_paso == 'Holding Chamber' %}
+  <div class="d-flex justify-content-end mb-2">
+    <a href="{{ url_for('historial_temperatura', area='holding_chamber') }}"
+      class="btn btn-sm btn-outline-info">
+      <i class="fa-solid fa-clock-rotate-left me-2"></i>Ver historial de temperatura
+    </a>
+  </div>
+
+  <div id="holdingTempPanel"
+       class="card bg-dark text-light border border-secondary shadow mb-4 d-none">
+    <div class="card-body">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <div class="fw-bold">
+            <i class="fa-solid fa-temperature-half me-2"></i>Alarma de temperatura - Holding Chamber
+          </div>
+          <div id="holdingTempMsg" class="small text-secondary mt-1">Cargando temperatura...</div>
+        </div>
+
+        <div class="text-md-end small">
+          <div>Actual: <span id="holdingTempActual">—</span> °C</div>
+          <div>Set Point: <span id="holdingTempSetpoint">—</span> °C</div>
+          <div>Diferencia: <span id="holdingTempDiff">—</span> °C</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if unidades and unidades|length > 0 %}
+  <div class="row g-3">
+    {% for u in unidades %}
+    {% set r = (u['resultado'] if 'resultado' in u else None) %}
+    {% set r_norm = (r or '')|string|trim|lower %}
+    {% set cid = "det_" ~ u['id'] %}
+
+    <div class="col-12 col-md-6 col-xl-4">
+      {% set es_orden_buscada = orden_buscada and (u['numero_orden']|string == orden_buscada|string) %}
+      <div
+        {% if es_orden_buscada %}id="orden-rastreada"{% endif %}
+        class="card bg-dark text-light shadow h-100 border
+        {% if es_orden_buscada %}
+          border-warning border-2 orden-destacada
+        {% elif nombre_paso in ['Aleacion Secundaria', 'Aireacion Secundaria', 'Aireación Secundaria'] and u.get('prioridad_exposicion') == 1 %}
+          border-info border-3
+        {% else %}
+          border-secondary
+        {% endif %}">
+
+        <div class="card-header position-relative" style="padding-right: 190px;">
+          <div>
+            <div class="fw-bold">
+              Unidad #{{ u['id'] }}
+            </div>
+
+            <div class="small text-secondary fw-normal">
+              Lote {{ u['numero_lote'] }} • Orden {{ u['numero_orden'] }}
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-2">
+              {% if u.get('invitro_required') %}
+                {% if u.get('invitro_resultado') == 'PASS' %}
+                  <span class="badge border border-success text-success bg-success bg-opacity-10">
+                    Invitro Test Performed
+                  </span>
+                {% elif u.get('invitro_resultado') == 'FAIL' %}
+                  <span class="badge border border-danger text-danger bg-danger bg-opacity-10">
+                    Invitro Test Performed
+                  </span>
+                {% else %}
+                  <span class="badge border border-danger text-danger bg-danger bg-opacity-10">
+                    Invitro Required
+                  </span>
+                {% endif %}
+              {% endif %}
+
+              {% if u.get('eto_required') %}
+                <span class="badge border border-warning text-warning bg-warning bg-opacity-10">
+                  ETO Required
+                </span>
+              {% endif %}
+
+              {% if u.get('exposure_required') %}
+                <span class="badge border border-danger text-danger bg-danger bg-opacity-10">
+                  Exposure hours exceeded
+                </span>
+              {% endif %}
+            </div>
+
+            {% if u.get('exposure_live_warning') and not u.get('exposure_required') %}
+              <div id="alerta-exposure-verpaso-{{ u['id'] }}"
+                   class="small text-warning fw-semibold mt-2 blink-warning"
+                   style="display:none;">
+                <i class="fa-solid fa-triangle-exclamation me-1"></i>Unidad próximo a exceder horas de exposición
+              </div>
+            {% elif u.get('inicio_ciclo') and not u.get('fin_ciclo') %}
+              <div id="alerta-exposure-verpaso-{{ u['id'] }}"
+                   class="small text-warning fw-semibold mt-2 blink-warning"
+                   style="display:none;">
+                <i class="fa-solid fa-triangle-exclamation me-1"></i>Unidad próximo a exceder horas de exposición
+              </div>
+            {% endif %}
+
+            {% if es_orden_buscada %}
+              <div class="small text-warning fw-bold mt-1">
+                <i class="fa-solid fa-magnifying-glass-location me-1"></i>Orden rastreada
+              </div>
+            {% endif %}
+          </div>
+
+          {% if r %}
+            {% if r_norm == 'pass' %}
+              <span class="badge bg-success position-absolute top-0 end-0 m-2">PASS</span>
+            {% elif r_norm == 'fail' %}
+              <span class="badge bg-danger position-absolute top-0 end-0 m-2">FAIL</span>
+            {% else %}
+              <span class="badge bg-secondary position-absolute top-0 end-0 m-2">{{ r }}</span>
+            {% endif %}
+
+          {% elif u.get('inicio_ciclo') and not u.get('fin_ciclo') %}
+            <div class="position-absolute top-0 end-0 m-2 d-flex flex-column align-items-end gap-2">
+              <span id="badge-estado-verpaso-{{ u['id'] }}" class="badge bg-warning text-dark">En curso</span>
+
+              {% if u.get('url_ver_ciclo') %}
+                <a href="{{ u['url_ver_ciclo'] }}" class="btn btn-sm btn-outline-info">
+                  <i class="fa-regular fa-eye me-1"></i>Ver ciclo
+                </a>
+              {% endif %}
+            </div>
+
+          {% else %}
+            <span class="badge bg-secondary position-absolute top-0 end-0 m-2">—</span>
+          {% endif %}
+
+          {% if u.get('inicio_ciclo') and not u.get('fin_ciclo') %}
+            <div id="alerta-verpaso-{{ u['id'] }}"
+                 class="small text-warning fw-semibold blink-warning mt-2"
+                 style="display:none;">
+              <i class="fa-solid fa-triangle-exclamation me-1"></i>{{ u.get('mensaje_proximo_vencer') }}
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="card-body">
+
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            <span class="badge bg-secondary">Turno: {{ u['turno'] or '—' }}</span>
+            <span class="badge bg-secondary">Bines: {{ u['cantidad_bines'] if u['cantidad_bines'] is not none else '—' }}</span>
+            <span class="badge bg-secondary">Fam: {{ u['familia'] or '—' }}</span>
+            <span class="badge bg-secondary">Empaque: {{ u['empaque'] or '—' }}</span>
+            <span class="badge bg-secondary">Size: {{ u['size'] or '—' }}</span>
+          </div>
+
+          <div class="d-flex justify-content-between">
+            <span class="text-light fw-semibold">Inicio</span>
+            <span class="text-light">{{ u['inicio_ciclo']|smart_dt if u['inicio_ciclo'] else '—' }}</span>
+          </div>
+
+          <div class="d-flex justify-content-between">
+            <span class="text-light fw-semibold">Fin</span>
+            <span class="text-light">{{ u['fin_ciclo']|smart_dt if u['fin_ciclo'] else '—' }}</span>
+          </div>
+
+          <div class="d-flex justify-content-between">
+            <span class="text-light fw-semibold">Duración</span>
+            <span class="text-light">{{ u['duracion'] or '—' }}</span>
+          </div>
+
+          <button class="btn btn-sm btn-outline-secondary mt-3 w-100"
+                  type="button"
+                  data-bs-toggle="collapse"
+                  data-bs-target="#{{ cid }}"
+                  aria-expanded="false"
+                  aria-controls="{{ cid }}">
+            <i class="fa-solid fa-chevron-down me-2"></i>Detalles
+          </button>
+
+          <div class="collapse mt-3" id="{{ cid }}">
+            <div class="border border-secondary rounded p-2">
+
+              {% set nc = u.get('numero_ciclo', 0) %}
+
+              {% if nc > 0 %}
+                <div class="mb-2">
+                  <strong>Ciclo:</strong>
+                  {{ nc }}° intento
+                </div>
+              {% endif %}
+
+              <span class="text-light fw-semibold">Bines asignados</span>
+              {% if u.get('bines_codigos') and u['bines_codigos']|length > 0 %}
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                  {% for code in u['bines_codigos'] %}
+                    <span class="badge bg-info text-dark">{{ code }}</span>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <div class="small text-secondary mb-3">—</div>
+              {% endif %}
+
+              {% if u.get('invitro_required') or u.get('invitro_resultado') %}
+                {% set invitro_res = (u.get('invitro_resultado') or '')|upper %}
+                {% if invitro_res == 'PASS' %}
+                  {% set invitro_border = 'border-success' %}
+                  {% set invitro_title = 'text-success' %}
+                  {% set invitro_badge = 'bg-success' %}
+                  {% set invitro_estado = 'Invitro Test Performed' %}
+                {% elif invitro_res == 'FAIL' %}
+                  {% set invitro_border = 'border-danger' %}
+                  {% set invitro_title = 'text-danger' %}
+                  {% set invitro_badge = 'bg-danger' %}
+                  {% set invitro_estado = 'Invitro Test Performed' %}
+                {% else %}
+                  {% set invitro_border = 'border-warning' %}
+                  {% set invitro_title = 'text-warning' %}
+                  {% set invitro_badge = 'bg-warning text-dark' %}
+                  {% set invitro_estado = 'Invitro Test Required' %}
+                {% endif %}
+
+                {% if u.get('exposure_required') %}
+                  <div class="card bg-black bg-opacity-25 border border-danger mt-3 mb-3">
+                    <div class="card-body py-3">
+                      <div class="d-flex align-items-center mb-2">
+                        <i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>
+                        <span class="fw-semibold text-danger">Exposure Alert</span>
+                      </div>
+
+                      <div class="small text-secondary">Motivo</div>
+                      <div class="fw-semibold text-light">
+                        {{ u['exposure_motivo'] or 'Límite de exposición excedido.'}}
+                      </div>
+                    </div>
+                  </div>
+                {% endif %}
+
+                <div class="card bg-black bg-opacity-25 border {{ invitro_border }} mb-3">
+                  <div class="card-body py-3">
+                    <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
+                      <div class="d-flex align-items-center">
+                        <i class="fa-solid fa-vial-circle-check me-2 {{ invitro_title }}"></i>
+                        <span class="fw-semibold {{ invitro_title }}">Datos de prueba Invitro</span>
+                      </div>
+                      <span class="badge {{ invitro_badge }}">{{ invitro_estado }}</span>
+                    </div>
+
+                    <div class="row g-2">
+                      <div class="col-12 col-md-4">
+                        <div class="small text-secondary">Resultado</div>
+                        <div class="fw-semibold">
+                          {% if invitro_res == 'PASS' %}
+                            <span class="badge bg-success fs-8">PASS</span>
+                          {% elif invitro_res == 'FAIL' %}
+                            <span class="badge bg-danger fs-8">FAIL</span>
+                          {% else %}
+                            <span class="badge bg-warning text-dark fs-10">Pendiente</span>
+                          {% endif %}
+                        </div>
+                      </div>
+
+                      <div class="col-12 col-md-4">
+                        <div class="small text-secondary">Registrado por</div>
+                        <div class="fw-semibold">
+                          {{ u.get('invitro_resultado_por') or '—' }}
+                        </div>
+                      </div>
+
+                      <div class="col-12 col-md-4">
+                        <div class="small text-secondary">Fecha</div>
+                        <div class="fw-semibold">
+                          {{ u.get('invitro_resultado_fecha')|smart_dt if u.get('invitro_resultado_fecha') else '—' }}
+                        </div>
+                      </div>
+
+                      {% if u.get('invitro_motivo') %}
+                      <div class="col-12">
+                        <div class="small text-secondary">Motivo Invitro</div>
+                        <div class="fw-semibold text-light">
+                          {{ u.get('invitro_motivo') }}
+                        </div>
+                      </div>
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+              {% endif %}
+
+              {% if u.get('eto_required') or u.get('eto_resultado') %}
+                {% set eto_res = (u.get('eto_resultado') or '')|upper %}
+                {% if eto_res == 'PASS' %}
+                  {% set eto_border = 'border-success' %}
+                  {% set eto_title = 'text-success' %}
+                  {% set eto_badge = 'bg-success' %}
+                  {% set eto_estado = 'ETO Test Performed' %}
+                {% elif eto_res == 'FAIL' %}
+                  {% set eto_border = 'border-danger' %}
+                  {% set eto_title = 'text-danger' %}
+                  {% set eto_badge = 'bg-danger' %}
+                  {% set eto_estado = 'ETO Test Performed' %}
+                {% else %}
+                  {% set eto_border = 'border-warning' %}
+                  {% set eto_title = 'text-warning' %}
+                  {% set eto_badge = 'bg-warning text-dark' %}
+                  {% set eto_estado = 'ETO Test Required' %}
+                {% endif %}
+
+                <div class="card bg-black bg-opacity-25 border {{ eto_border }} mb-3">
+                  <div class="card-body py-3">
+                    <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
+                      <div class="d-flex align-items-center">
+                        <i class="fa-solid fa-flask-vial me-2 {{ eto_title }}"></i>
+                        <span class="fw-semibold {{ eto_title }}">Datos de prueba ETO</span>
+                      </div>
+                      <span class="badge {{ eto_badge }}">{{ eto_estado }}</span>
+                    </div>
+
+                    <div class="row g-2">
+                      <div class="col-12 col-md-4">
+                        <div class="small text-secondary">Resultado</div>
+                        <div class="fw-semibold">
+                          {% if eto_res == 'PASS' %}
+                            <span class="badge bg-success fs-8">PASS</span>
+                          {% elif eto_res == 'FAIL' %}
+                            <span class="badge bg-danger fs-8">FAIL</span>
+                          {% else %}
+                            <span class="badge bg-warning text-dark fs-10">Pendiente</span>
+                          {% endif %}
+                        </div>
+                      </div>
+
+                      <div class="col-12 col-md-4">
+                        <div class="small text-secondary">Registrado por</div>
+                        <div class="fw-semibold">
+                          {{ u.get('eto_resultado_por') or '—' }}
+                        </div>
+                      </div>
+
+                      <div class="col-12 col-md-4">
+                        <div class="small text-secondary">Fecha</div>
+                        <div class="fw-semibold">
+                          {{ u.get('eto_resultado_fecha')|smart_dt if u.get('eto_resultado_fecha') else '—' }}
+                        </div>
+                      </div>
+
+                      {% if u.get('eto_motivo') %}
+                      <div class="col-12">
+                        <div class="small text-secondary">Motivo ETO</div>
+                        <div class="fw-semibold text-light">
+                          {{ u.get('eto_motivo') }}
+                        </div>
+                      </div>
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+              {% endif %}
+
+              {% if nombre_paso in ['Aleacion Secundaria', 'Aireacion Secundaria', 'Aireación Secundaria'] %}
+                <div class="card bg-black bg-opacity-25 border border-secondary mb-3">
+                  <div class="card-body py-3">
+                    <div class="d-flex align-items-center mb-2">
+                      <i class="fa-solid fa-notes-medical me-2 text-info"></i>
+                      <span class="fw-semibold text-info">Datos de Aireación Primaria</span>
+                    </div>
+
+                    <div class="row g-2">
+                      <div class="col-12">
+                        <div class="small text-secondary">Ciclo de Esterilización</div>
+                        <div class="fw-semibold text-light">
+                          {{ u.get('ciclo_esterilizacion') or '—' }}
+                        </div>
+                      </div>
+
+                      <div class="col-12 col-md-6">
+                        <div class="small text-secondary">Horas de exposición recibidas</div>
+                        <div class="fw-semibold text-light">
+                          {{ u.get('horas_exposicion_recibidas' )|int if u.get('horas_exposicion_recibidas') is not none else '—' }}
+                        </div>
+                      </div>
+
+                      <div class="col-12 col-md-6">
+                        <div class="small text-secondary">Cantidad Total en Sistema</div>
+                        <div class="fw-semibold text-light">
+                          {{ u.get('cantidad_total_sistema') if u.get('cantidad_total_sistema') is not none else '—' }}
+                        </div>
+                      </div>
+
+                      <div class="col-12 col-md-6">
+                        <div class="small text-secondary">Inicio Aireación Primaria</div>
+                        <div class="fw-semibold text-light">
+                          {{ u.get('inicio_aireacion_primaria')|smart_dt if u.get('inicio_aireacion_primaria') else '—' }}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              {% endif %}
+
+              {% if nombre_paso == PASO_HOLDING_CHAMBER or nombre_paso == 'Holding Chamber' %}
+                <div class="card bg-black bg-opacity-25 border border-secondary mb-3">
+                  <div class="card-body py-3">
+                    <div class="d-flex align-items-center mb-2">
+                      <i class="fa-solid fa-temperature-half me-2 text-info"></i>
+                      <span class="fw-semibold text-info">Datos de Holding Chamber</span>
+                    </div>
+
+                    <div class="row g-2">
+                      <div class="col-12 col-md-6">
+                        <div class="small text-secondary">Temperatura de Inicio</div>
+                        <div class="fw-semibold text-light">
+                          {{ u.get('temperatura_inicio_holding') if u.get('temperatura_inicio_holding') is not none else '—' }}
+                        </div>
+                      </div>
+
+                      <div class="col-12 col-md-6">
+                        <div class="small text-secondary">Temperatura Final</div>
+                        <div class="fw-semibold text-light">
+                          {{ u.get('temperatura_fin_holding') if u.get('temperatura_fin_holding') is not none else '—' }}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              {% endif %}
+
+              {% if u.get('resultado_proceso') == 'FAIL' %}
+                {% set paso_mostrar =
+                    'Aireación Secundaria'
+                    if nombre_paso == 'Aleacion Secundaria'
+                    else nombre_paso
+                %}
+
+                <div class="card bg-black bg-opacity-25 border border-danger mb-3">
+                  <div class="card-body py-3">
+                    <div class="d-flex align-items-center mb-2">
+                      <i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>
+                      <span class="fw-semibold text-danger">Resultado del Proceso</span>
+                    </div>
+
+                    <div class="row g-2">
+                      <div class="col-12 col-md-4">
+                        <div class="small text-secondary">Resultado</div>
+                        <div class="fw-semibold text-danger">
+                          FAIL
+                        </div>
+                      </div>
+
+                      <div class="col-12 col-md-8">
+                        <div class="small text-secondary">Motivo</div>
+                        <div class="fw-semibold text-light">
+                          {{ u.get('motivo_fallo', '—') }}
+                        </div>
+                      </div>
+
+                      <div class="col-12">
+                        <div class="small text-secondary">Paso</div>
+                        <div class="fw-semibold text-light">
+                          {{ paso_mostrar }}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              {% endif %}
+
+              {% if nc >= 3 and (u.get('resultado_proceso') or '')|lower == 'fail' %}
+                <div class="alert alert-danger mt-2">
+                  <strong>Unidad bloqueada:</strong>
+                  Alcanzó el máximo de 3 ciclos en LCVD.
+                </div>
+              {% endif %}
+
+              <hr class="border-secondary">
+
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold text-success">
+                  <i class="fa-regular fa-comment-dots me-2"></i>Comentarios
+                </span>
+              </div>
+
+              {% if u.get('comentarios') and u['comentarios']|length > 0 %}
+                <div class="d-flex flex-column gap-2">
+                  {% for c in u['comentarios'] %}
+                  <div class="border border-secondary rounded p-2">
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                      <div>
+                        <div class="small text-success fw-bold">
+                          {{ PASO_LABELS.get(c['paso'], c['paso']) if c.get('paso') else 'General' }}
+                          {% if c.get('fecha_edicion') %}
+                            <i class="fa-regular fa-pen-to-square ms-1 text-warning" title="Comentario editado"></i>
+                          {% endif %}
+                        </div>
+                        <div class="small text-secondary">
+                          {{ c['usuario'] }}{% if c.get('nivel_usuario') %} · {{ c['nivel_usuario'] }}{% endif %}
+                        </div>
+                      </div>
+                      <div class="small text-secondary">
+                        {{ c['fecha']|smart_dt if c.get('fecha') else '—' }}
+                      </div>
+                    </div>
+                    <div class="mt-2" style="white-space: pre-wrap;">{{ c['comentario'] }}</div>
+                  </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <div class="small text-secondary">No hay comentarios registrados.</div>
+              {% endif %}
+
+            </div>
+          </div>
+        </div>
+
+        <div class="card-footer d-flex flex-column gap-2">
+
+          {% if nombre_paso in ['Aleacion Secundaria', 'Aireacion Secundaria', 'Aireación Secundaria'] and u.get('prioridad_exposicion') %}
+            {% if u.prioridad_exposicion == 1 %}
+              <div class="small text-info fw-semibold">
+                <i class="fa-solid fa-star me-1"></i>Prioridad 1
+              </div>
+            {% else %}
+              <div class="small text-info opacity-75">
+                Prioridad {{ u.prioridad_exposicion }}
+              </div>
+            {% endif %}
+          {% endif %}
+
+          <div class="d-flex justify-content-between align-items-center">
+            <div class="small text-light">
+              <span class="me-2">
+                <i class="fa-regular fa-user me-1"></i><b>{{ u['usuario'] or '—' }}</b>
+              </span>
+              <span class="ms-2">
+                <i class="fa-regular fa-calendar me-1"></i>{{ u['fecha_registro']|smart_dt if u['fecha_registro'] else '—' }}
+              </span>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2 flex-wrap">
+            <a class="btn btn-sm btn-outline-info" href="{{ url_for('ver_historial', id_unidad=u['id']) }}">
+              <i class="fa-regular fa-clock me-1"></i>Historial
+            </a>
+
+            {% if nivel_logueado in ['Supervisor', 'Administrador'] %}
+              <a class="btn btn-sm btn-outline-warning"
+                 href="{{ url_for('modificar_unidad', id_unidad=u['id'], paso=nombre_paso) }}">
+                <i class="fa-regular fa-pen-to-square me-1"></i>Editar
+              </a>
+
+              <form method="POST"
+                    action="{{ url_for('eliminar_unidad', id_unidad=u['id'], paso=nombre_paso) }}"
+                    class="d-inline"
+                    data-msg="¿Eliminar la unidad ID {{ u['id'] }} (Lote {{ u['numero_lote'] }}, Orden {{ u['numero_orden'] }})?"
+                    onsubmit="return confirm(this.dataset.msg);">
+                <button type="submit" class="btn btn-sm btn-outline-danger">
+                  <i class="fa-solid fa-trash-can me-1"></i>Eliminar
+                </button>
+              </form>
+            {% endif %}
+
+            <a class="btn btn-sm btn-outline-success ms-3"
+               href="{{ url_for('comentar_orden', id_unidad=u['id']) }}">
+              <i class="fa-regular fa-comment-dots me-1"></i>Comentar
+            </a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="alert alert-secondary">No hay unidades registradas en este paso.</div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const alertasVerPaso = [
+    {% for u in unidades %}
+      {% if u.get('inicio_ciclo') and not u.get('fin_ciclo') %}
+      {
+        id: {{ u['id'] }},
+        startIso: {{ u['inicio_ciclo'] | tojson }},
+        alertaId: "alerta-verpaso-{{ u['id'] }}",
+        alertaExposureId: "alerta-exposure-verpaso-{{ u['id'] }}",
+        badgeId: "badge-estado-verpaso-{{ u['id'] }}",
+        minSegundosAlerta: {{ u.get('min_segundos_alerta') if u.get('min_segundos_alerta') is not none else 'null' }},
+        maxSegundosAlerta: {{ u.get('max_segundos_alerta') if u.get('max_segundos_alerta') is not none else 'null' }},
+        umbralSegundosAlerta: {{ u.get('umbral_segundos_alerta') if u.get('umbral_segundos_alerta') is not none else 'null' }},
+        tipoSoloMaximo: {{ 'true' if nombre_paso == PASO_HOLDING_CHAMBER or nombre_paso == 'Holding Chamber' else 'false' }},
+        exposureBaseHoras: {{ u.get('horas_exposicion_recibidas') if u.get('horas_exposicion_recibidas') is not none else 0 }},
+        exposureMaxHoras: {{ u.get('exposicion_max_horas') if u.get('exposicion_max_horas') is not none else 'null' }}
+      },
+      {% endif %}
+    {% endfor %}
+  ];
+
+  alertasVerPaso.forEach((a) => {
+    const start = new Date(a.startIso);
+    const alertaEl = document.getElementById(a.alertaId);
+    const alertaExposureEl = document.getElementById(a.alertaExposureId);
+    const badgeEl = document.getElementById(a.badgeId);
+    if ((!alertaEl && !badgeEl) || isNaN(start)) return;
+
+    function tick() {
+      const now = new Date();
+      const totalSec = Math.max(0, Math.floor((now - start) / 1000));
+
+      if (badgeEl) {
+        if (a.tipoSoloMaximo && a.maxSegundosAlerta !== null) {
+          if (totalSec <= a.maxSegundosAlerta) {
+            badgeEl.textContent = "En curso";
+            badgeEl.className = "badge bg-warning text-dark";
+          } else {
+            badgeEl.textContent = "Vencido";
+            badgeEl.className = "badge bg-danger";
+          }
+
+        } else if ({{ (nombre_paso == "Dry Cell")|tojson }} && a.minSegundosAlerta !== null) {
+          if (totalSec < a.minSegundosAlerta) {
+            badgeEl.textContent = "En curso";
+            badgeEl.className = "badge bg-warning text-dark";
+          } else {
+            badgeEl.textContent = "Listo";
+            badgeEl.className = "badge bg-success";
+          }
+
+        } else if (a.minSegundosAlerta !== null) {
+          if (a.maxSegundosAlerta !== null) {
+            if (totalSec < a.minSegundosAlerta) {
+              badgeEl.textContent = "En curso";
+              badgeEl.className = "badge bg-warning text-dark";
+            } else if (totalSec >= a.minSegundosAlerta && totalSec <= a.maxSegundosAlerta) {
+              badgeEl.textContent = "Listo";
+              badgeEl.className = "badge bg-success";
+            } else if (totalSec > a.maxSegundosAlerta) {
+              badgeEl.textContent = "Vencido";
+              badgeEl.className = "badge bg-danger";
+            }
+          } else {
+            if (totalSec < a.minSegundosAlerta) {
+              badgeEl.textContent = "En curso";
+              badgeEl.className = "badge bg-warning text-dark";
+            } else {
+              badgeEl.textContent = "Listo";
+              badgeEl.className = "badge bg-success";
+            }
+          }
+        }
+      }
+
+      if (alertaEl && a.maxSegundosAlerta !== null && a.umbralSegundosAlerta !== null) {
+        const restantes = a.maxSegundosAlerta - totalSec;
+        if (restantes > 0 && restantes <= a.umbralSegundosAlerta) {
+          alertaEl.style.display = "";
+        } else {
+          alertaEl.style.display = "none";
+        }
+      }
+
+      if (alertaExposureEl && a.exposureMaxHoras !== null) {
+        const exposureAcumulada = parseFloat(a.exposureBaseHoras || 0) + (totalSec / 3600.0);
+        const exposureRestanteHoras = a.exposureMaxHoras - exposureAcumulada;
+
+        if (exposureAcumulada <= a.exposureMaxHoras && exposureRestanteHoras > 0 && exposureRestanteHoras <= 24) {
+          alertaExposureEl.style.display = "";
+        } else {
+          alertaExposureEl.style.display = "none";
+        }
+      }
+    }
+
+    tick();
+    setInterval(tick, 1000);
+  });
+
+  window.addEventListener("load", function () {
+    const card = document.getElementById("orden-rastreada");
+    if (card) {
+      setTimeout(() => {
+        card.scrollIntoView({
+          behavior: "smooth",
+          block: "center"
+        });
+
+        card.classList.remove("orden-destacada");
+        void card.offsetWidth;
+        card.classList.add("orden-destacada");
+      }, 250);
+    }
+  });
+
+  {% if nombre_paso == PASO_HOLDING_CHAMBER or nombre_paso == 'Holding Chamber' %}
+  (function () {
+    const panel = document.getElementById("holdingTempPanel");
+    const msgEl = document.getElementById("holdingTempMsg");
+    const actualEl = document.getElementById("holdingTempActual");
+    const setpointEl = document.getElementById("holdingTempSetpoint");
+    const diffEl = document.getElementById("holdingTempDiff");
+
+    if (!panel || !msgEl || !actualEl || !setpointEl || !diffEl) return;
+
+    async function actualizarHoldingTemp() {
+      try {
+        const res = await fetch("{{ url_for('plc_holding_temp_status') }}", {
+          cache: "no-store"
+        });
+
+        const data = await res.json();
+
+        panel.classList.remove(
+          "d-none",
+          "border-secondary",
+          "border-success",
+          "border-danger",
+          "holding-temp-destacada"
+        );
+
+        if (!res.ok || !data.ok) {
+          panel.classList.add("border-secondary");
+          msgEl.textContent = data.msg || "No se pudo leer la temperatura del Holding Chamber.";
+          actualEl.textContent = "—";
+          setpointEl.textContent = data.setpoint ?? "—";
+          diffEl.textContent = "—";
+          return;
+        }
+
+        actualEl.textContent = data.temp_actual ?? "—";
+        setpointEl.textContent = data.setpoint ?? "—";
+        diffEl.textContent = data.diff ?? "—";
+
+        if (data.alarm) {
+          panel.classList.add("border-danger", "holding-temp-destacada");
+          msgEl.textContent = `ALARMA: la temperatura está fuera de rango. ${data.msg}`;
+        } else {
+          panel.classList.add("border-success");
+          msgEl.textContent = "Temperatura del Holding Chamber dentro de rango.";
+        }
+
+      } catch (e) {
+        panel.classList.remove(
+          "d-none",
+          "border-secondary",
+          "border-success",
+          "border-danger",
+          "holding-temp-destacada"
+        );
+        panel.classList.add("border-secondary");
+        msgEl.textContent = "Error de red o del servidor al consultar la temperatura del Holding Chamber.";
+        actualEl.textContent = "—";
+        diffEl.textContent = "—";
+      }
+    }
+
+    actualizarHoldingTemp();
+    setInterval(actualizarHoldingTemp, 3000);
+  })();
+  {% endif %}
+</script>
+{% endblock %}
+
+{% block head %}
+<style>
+  .orden-destacada {
+    box-shadow: 0 0 0 2px rgba(255, 193, 7, 0.35), 0 0 18px rgba(255, 193, 7, 0.25) !important;
+    animation: pulseOrden 1.4s ease-in-out 3;
+  }
+
+  .holding-temp-destacada {
+    box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.35), 0 0 18px rgba(220, 53, 69, 0.25) !important;
+    animation: pulseHolding 1.4s ease-in-out infinite;
+  }
+
+  @keyframes pulseOrden {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.015); }
+    100% { transform: scale(1); }
+  }
+
+  @keyframes pulseHolding {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.015); }
+    100% { transform: scale(1); }
+  }
+</style>
+{% endblock %}

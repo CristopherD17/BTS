@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}BTS{% endblock %}</title>
+
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #050814;
+      color: white;
+    }
+
+    body {
+      min-height: 100vh;
+    }
+
+    .page-bg{
+      position: relative;
+      min-height: calc(100vh - 48px);
+      background-image: url("{{ url_for('static', filename='img/' ~ (fondo|default('fondo2.webp'))) }}");
+      background-repeat: no-repeat;
+      background-position: right 0px top -140px;
+      background-attachment: fixed;
+      background-size: {{ bg_size|default('cover') }};
+      margin: 0;
+      padding: 0;
+    }
+
+    .background-overlay{
+      position: absolute;
+      inset: 0;
+      background-color: rgba(0,0,50,0.4);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .page-content{
+      position: relative;
+      margin: 0;
+      padding-top: 12px;
+      padding-bottom: 20px;
+    }
+
+    .navbar, .card, .form-control, .table, .btn, .alert {
+      background-color: rgba(0, 0, 0, 0.7) !important;
+      color: white !important;
+    }
+
+    .nav-link, .navbar-brand, .form-label {
+      color: white !important;
+    }
+
+    .form-control::placeholder {
+      color: #ccc;
+    }
+
+    .form-control, input, select, textarea {
+      color: white;
+      border-color: #ccc;
+    }
+
+    select.form-select {
+      background-color: #000 !important;
+      color: #fff !important;
+      border: 1px solid #ccc;
+    }
+
+    select.form-select option {
+      background-color: #000 !important;
+      color: #fff !important;
+    }
+
+    .btn-outline-primary {
+      color: white;
+      border-color: #00aaff;
+    }
+
+    .btn-outline-primary:hover {
+      background-color: #00aaff;
+      color: black;
+    }
+
+    .alert-info {
+      background-color: rgba(0,123,255,0.4) !important;
+      color: white !important;
+    }
+
+    .table th, .table td {
+      color: white;
+    }
+
+    a {
+      color: #a8d7ff;
+    }
+
+    thead th {
+      background-color: #003366;
+      color: white;
+      text-align: center;
+    }
+
+    tbody td {
+      color: white;
+    }
+
+    input.form-control,
+    select.form-select,
+    textarea.form-control {
+      background-color: rgba(255, 255, 255, 0.1);
+      color: white;
+      border: 1px solid #ccc;
+    }
+
+    .card-title,
+    .card-text {
+      color: white;
+    }
+
+    .alert {
+      color: white;
+    }
+
+    @keyframes blinkWarning {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    .blink-warning {
+      animation: blinkWarning 1s infinite;
+    }
+  </style>
+
+  {% block head %}{% endblock %}
+</head>
+
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary py-1">
+  <div class="container">
+    <a class="navbar-brand" href="{{ url_for('dashboard') }}">BTS</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+            aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    {% set usr = usuario_logueado or session.get('nombre') %}
+    {% set lvl = nivel_logueado or session.get('nivel') %}
+
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav ms-auto align-items-center">
+
+        {% if usr %}
+          <li class="nav-item me-2">
+            <button class="btn btn-outline-info btn-sm"
+                    type="button"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalRastrearOrdenGlobal">
+              <i class="fa-solid fa-magnifying-glass-location me-1"></i> Rastrear orden
+            </button>
+          </li>
+        {% endif %}
+
+        <li class="nav-item dropdown me-2">
+          <a class="nav-link dropdown-toggle" href="#" id="langDropdown" role="button"
+             data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="fa-solid fa-globe me-1"></i>
+            {{ _("language") if _ else "Lenguaje" }}
+          </a>
+          <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end" aria-labelledby="langDropdown">
+            <li>
+              <a class="dropdown-item" href="{{ url_for('set_lang', lang='es') }}">
+                🇪🇸 {{ _("spanish") if _ else "Español" }}
+              </a>
+            </li>
+            <li>
+              <a class="dropdown-item" href="{{ url_for('set_lang', lang='en') }}">
+                🇺🇸 {{ _("english") if _ else "English" }}
+              </a>
+            </li>
+          </ul>
+        </li>
+
+        {% if usr %}
+          {% if lvl == 'Administrador' %}
+          <li class="nav-item me-2">
+            <a class="nav-link" href="{{ url_for('usuarios_listar') }}">
+              <i class="fas fa-users-cog me-1"></i> {{ _("Gestionar usuarios") }}
+            </a>
+          </li>
+          {% endif %}
+
+          <li class="nav-item">
+            <span class="nav-link disabled">
+              <i class="fa-regular fa-user me-1"></i>
+              {{ _("Usuario") }} : <strong>{{ usr }}</strong>
+            </span>
+          </li>
+          <li class="nav-item">
+            <span class="nav-link disabled">
+              <i class="fa-solid fa-shield-halved me-1"></i>
+              {{ _("Nivel") }} : <strong>{{ lvl or '—' }}</strong>
+            </span>
+          </li>
+          <li class="nav-item ms-2">
+            <a class="nav-link" href="{{ url_for('logout') }}">
+              <i class="fa-solid fa-right-from-bracket me-1"></i> {{ _("Cerrar sesión") }}
+            </a>
+          </li>
+        {% else %}
+          <li class="nav-item">
+            <a class="nav-link" href="{{ url_for('index') }}">
+              <i class="fa-solid fa-id-card-clip me-1"></i> {{ _("Iniciar sesión") }}
+            </a>
+          </li>
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<div class="page-bg">
+  <div class="background-overlay"></div>
+
+  <div class="page-content">
+    <div class="container">
+      {% with messages = get_flashed_messages(with_categories=false) %}
+        {% if messages %}
+          <div class="alert alert-info mt-3" role="alert">
+            {% for message in messages %}
+              <div>{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+</div>
+
+{% if usr %}
+<div class="modal fade" id="modalRastrearOrdenGlobal" tabindex="-1" aria-labelledby="modalRastrearOrdenGlobalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content bg-dark text-light border border-secondary">
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title" id="modalRastrearOrdenGlobalLabel">
+          <i class="fa-solid fa-magnifying-glass-location me-2"></i>Rastrear orden
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+
+      <form method="POST" action="{{ url_for('rastrear_orden') }}">
+        <div class="modal-body">
+          <label class="form-label">Número de orden</label>
+          <input type="text"
+                 name="numero_orden"
+                 class="form-control"
+                 placeholder="Ej. 123456"
+                 required
+                 autofocus>
+          <div class="form-text text-light opacity-75">
+            Ingresa el número de orden para ubicar en qué paso se encuentra actualmente.
+          </div>
+        </div>
+
+        <div class="modal-footer border-secondary">
+          <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-outline-info">
+            <i class="fa-solid fa-magnifying-glass me-2"></i>Buscar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

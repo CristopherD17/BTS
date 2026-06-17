@@ -1,0 +1,57 @@
+{# templates/usuarios.html #}
+{% extends 'layout.html' %}
+{% block title %}Gestionar usuarios{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="m-0">👥 {{ _("Usuarios registrados") }}</h3>
+    <a class="btn btn-outline-primary" href="{{ url_for('usuarios_nuevo') }}">
+      <i class="fas fa-user-plus me-2 text-success"></i> {{ _("Agregar nuevo") }}
+    </a>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle text-center">
+      <thead>
+        <tr class="fs-5">
+          <th><i class="fa-solid fa-id-badge me-2"></i>ID</th>
+          <th><i class="fa-solid fa-user me-2"></i>{{ _("Nombre") }}</th>
+          <th><i class="fa-solid fa-fingerprint me-2"></i>UID</th>
+          <th><i class="fa-solid fa-shield-halved me-2"></i>{{ _("Nivel") }}</th>
+          <th style="width:180px;"><i class="fa-solid fa-gear me-2"></i>{{ _("Acciones") }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if usuarios %}
+          {% for u in usuarios %}
+          <tr>
+            <td>{{ u.id }}</td>
+            <td>{{ u.nombre }}</td>
+            <td>{{ u.uid }}</td>
+            <td>{{ u.nivel }}</td>
+            <td>
+              <a class="btn btn-sm btn-outline-warning me-1" href="{{ url_for('usuarios_editar', user_id=u.id) }}">
+                <i class="fa-regular fa-pen-to-square me-2"></i> {{ _("Editar") }}
+              </a>
+              <form method="POST"
+                    action="{{ url_for('usuarios_eliminar', user_id=u.id) }}"
+                    class="d-inline"
+                    onsubmit="return confirm('¿Eliminar usuario {{ u.nombre }}?');">
+                <button type="submit" class="btn btn-sm btn-outline-danger">
+                  <i class="fa-solid fa-trash-can me-1"></i> {{ _("Eliminar") }}
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="5" class="text-center text-secondary">{{ _("No hay usuarios registrados.") }}</td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

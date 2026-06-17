@@ -1,0 +1,198 @@
+{% extends 'layout.html' %}
+{% block title %}Nuevo usuario{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="m-0">Alta de usuario por RFID</h3>
+    <a class="btn btn-outline-light" href="{{ url_for('usuarios_listar') }}">
+      <i class="fa-solid fa-arrow-left me-2"></i> Volver
+    </a>
+  </div>
+
+  <!-- Paso 1: Escaneo -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="d-flex align-items-center">
+        <div class="me-3">
+          <div class="spinner-border" role="status" id="scan-spinner"></div>
+        </div>
+        <div>
+          <h5 class="card-title m-0">Escanea una tarjeta RFID</h5>
+          <small class="text-secondary">Acerca un badge al lector para capturar el UID…</small>
+        </div>
+      </div>
+      <div id="scan-status" class="mt-3 text-info" style="min-height: 1.5rem;">
+        Esperando UID…
+      </div>
+    </div>
+  </div>
+
+  <!-- Paso 2: Formulario (se habilita tras escaneo si NO existe) -->
+  <form class="card" method="POST" action="{{ url_for('usuarios_crear') }}" id="alta-form">
+    <div class="card-body">
+      <div class="row g-3">
+
+        <div class="col-12 col-md-6">
+          <label class="form-label">UID</label>
+          <input type="text" class="form-control" id="uid-input" name="uid"
+                 placeholder="Se completa al escanear…" readonly required>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <label class="form-label">Nombre</label>
+          <input type="text" class="form-control" id="nombre-input" name="nombre"
+                 placeholder="Nombre y apellido" disabled required>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <label class="form-label">Nivel</label>
+          <select class="form-select" id="nivel-select" name="nivel" disabled required>
+            <option value="" selected disabled>Selecciona un nivel…</option>
+            {% for n in niveles %}
+            <option value="{{ n }}">{{ n }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="card-footer d-flex justify-content-end gap-2">
+      <button type="submit" class="btn btn-outline-primary" id="submit-btn" disabled>
+        <i class="fa-solid fa-floppy-disk me-2"></i> Guardar
+      </button>
+      <a href="{{ url_for('usuarios_listar') }}" class="btn btn-outline-light">Cancelar</a>
+    </div>
+  </form>
+
+  <!-- Si el UID ya existe -->
+  <div id="existe-alert" class="alert alert-info mt-3 d-none" role="alert">
+    <div class="d-flex justify-content-between align-items-center">
+      <div>
+        <strong>Este UID ya está registrado.</strong>
+        <span id="existe-detalle" class="ms-2"></span>
+      </div>
+      <div>
+        <a id="editar-link" class="btn btn-sm btn-outline-light" href="#">
+          <i class="fa-regular fa-pen-to-square me-1"></i> Editar usuario
+        </a>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+  const statusEl    = document.getElementById('scan-status');
+  const spinnerEl   = document.getElementById('scan-spinner');
+  const uidInput    = document.getElementById('uid-input');
+  const nombreInput = document.getElementById('nombre-input');
+  const nivelSelect = document.getElementById('nivel-select');
+  const submitBtn   = document.getElementById('submit-btn');
+  const existeBox   = document.getElementById('existe-alert');
+  const existeDet   = document.getElementById('existe-detalle');
+  const editarLink  = document.getElementById('editar-link');
+
+  let polling = false;
+  let pollingTimer = null;
+
+  function habilitarFormulario(uid){
+    uidInput.value = uid;
+    nombreInput.disabled = false;
+    nivelSelect.disabled = false;
+    submitBtn.disabled   = false;
+    nombreInput.focus();
+  }
+
+  function deshabilitarFormulario(){
+    uidInput.value = '';
+    nombreInput.value = '';
+    nivelSelect.value = '';
+    nombreInput.disabled = true;
+    nivelSelect.disabled = true;
+    submitBtn.disabled   = true;
+  }
+
+  async function pollRFID(){
+    if (!polling) return;
+
+    try {
+      const res  = await fetch('{{ url_for("enroll_poll") }}', { cache: 'no-store' });
+      const data = await res.json();
+
+      if (data && data.uid) {
+        spinnerEl.classList.add('d-none');
+
+        if (data.exists) {
+          // UID ya registrado
+          existeBox.classList.remove('d-none');
+          existeDet.innerText = `Nombre: ${data.nombre} | Nivel: ${data.nivel}`;
+          editarLink.href = '/usuarios/editar/' + data.id;
+
+          statusEl.classList.remove('text-info');
+          statusEl.classList.add('text-warning');
+          statusEl.innerText = `UID ${data.uid} ya existe.`;
+
+          deshabilitarFormulario();
+        } else {
+          // UID nuevo
+          existeBox.classList.add('d-none');
+
+          statusEl.classList.remove('text-warning');
+          statusEl.classList.add('text-success');
+          statusEl.innerText = `UID detectado: ${data.uid}. Completa nombre y nivel.`;
+
+          habilitarFormulario(data.uid);
+        }
+
+        stopPolling();
+        return;
+      }
+
+      // Sigue esperando
+      statusEl.classList.remove('text-warning','text-success');
+      statusEl.classList.add('text-info');
+      statusEl.innerText = 'Esperando UID…';
+
+    } catch(e) {}
+
+    schedulePoll();
+  }
+
+  function schedulePoll() {
+    pollingTimer = setTimeout(pollRFID, 600);
+  }
+
+  function startPolling() {
+    if (polling) return;
+    polling = true;
+    schedulePoll();
+  }
+
+  function stopPolling() {
+    polling = false;
+    if (pollingTimer) clearTimeout(pollingTimer);
+    pollingTimer = null;
+  }
+
+  // Activar polling al entrar
+  startPolling();
+
+  // Pausar si la pestaña está oculta
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopPolling();
+    else startPolling();
+  });
+
+  // Detener al salir
+  window.addEventListener("beforeunload", stopPolling);
+
+});
+</script>
+{% endblock %}

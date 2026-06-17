@@ -1,0 +1,46 @@
+{% extends 'layout.html' %}
+{% block title %}Gestión de Usuarios{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <h3 class="text-center text-light"> {{_("Gestión de Usuarios")}} </h3>
+
+  <div class="mb-3 text-end">
+    <a href="{{ url_for('registro') }}" class="btn btn-success">
+      <i class="fas fa-user-plus"></i> {{_("Crear nuevo usuario")}}
+    </a>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle table-dark text-light">
+      <thead class="text-center fs-5">
+        <tr>
+          <th><i class="fas fa-id-badge me-1"></i> ID</th>
+          <th><i class="fas fa-user me-1"></i> {{_("Usuario")}}</th>
+          <th><i class="fas fa-user-shield me-1"></i> {{_("Nivel")}}</th>
+          <th><i class="fas fa-cogs me-1"></i> {{_("Acciones")}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for usuario in usuarios %}
+        <tr>
+          <td class="text-center">{{ usuario['id'] }}</td>
+          <td>{{ usuario['username'] }}</td>
+          <td>{{ niveles.get(usuario['nivel'], usuario['nivel']) }}</td>
+          <td class="text-center">
+            <a href="{{ url_for('editar_usuario', id=usuario['id']) }}" class="btn btn-sm btn-warning">
+              <i class="fas fa-edit"></i> {{_("Editar")}}
+            </a>
+            <form method="POST" action="{{ url_for('eliminar_usuario', id=usuario['id']) }}" style="display:inline;" onsubmit="return confirm('¿Seguro que deseas eliminar este usuario?');">
+              <button type="submit" class="btn btn-sm btn-danger">
+                <i class="fas fa-trash"></i> {{_("Eliminar")}}
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

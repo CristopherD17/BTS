@@ -1,0 +1,116 @@
+{% extends 'layout.html' %}
+{% block title %}UPS en curso{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <!-- Encabezado -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="m-0 text-light">
+      <i class="fa-solid fa-bolt me-2"></i> UPS - Unidad #{{ unidad.id }}
+    </h3>
+
+    <a href="{{ url_for('ver_paso', nombre_paso='UPS') }}" class="btn btn-outline-light btn-sm">
+      <i class="fa-solid fa-arrow-left me-1"></i>Volver a UPS
+    </a>
+  </div>
+
+  <!-- Resumen de unidad -->
+  <div class="card bg-dark text-light border border-secondary shadow mb-3">
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-12 col-md-3">
+          <div class="text-secondary">Lote</div>
+          <div class="fs-5 fw-bold">{{ unidad.numero_lote }}</div>
+        </div>
+
+        <div class="col-12 col-md-3">
+          <div class="text-secondary">Orden</div>
+          <div class="fs-5 fw-bold">{{ unidad.numero_orden }}</div>
+        </div>
+
+        <div class="col-12 col-md-3">
+          <div class="text-secondary">Bines</div>
+          <div class="fs-5 fw-bold">{{ total_bins }}</div>
+        </div>
+
+        <div class="col-12 col-md-3">
+          <div class="text-secondary">Resultado preliminar</div>
+          <div class="fs-5">
+            {% if resultado_preliminar == "PASS" %}
+              <span class="badge bg-success">PASS</span>
+            {% else %}
+              <span class="badge bg-danger">FAIL</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Estado en curso -->
+  <div class="card bg-dark text-light border border-secondary shadow">
+    <div class="card-body d-flex flex-column flex-md-row justify-content-between align-items-center">
+
+      <!-- Timer -->
+      <div class="text-center text-md-start">
+        <div class="text-secondary mb-1">Tiempo transcurrido</div>
+        <div id="timer" class="display-6 fw-bold text-info">00:00:00</div>
+        <small class="text-secondary">
+          Inicio ciclo: {{ inicio_ciclo_utc|pretty_dt }}
+        </small>
+        <div class="mt-2">
+          <span class="badge bg-warning text-dark">En curso</span>
+        </div>
+      </div>
+
+      <!-- Botones -->
+      <div class="d-flex flex-wrap gap-2 mt-3 mt-md-0">
+
+        <a href="{{ url_for('ups_bines', id_unidad=unidad.id) }}" class="btn btn-outline-warning btn-lg">
+          <i class="fa-solid fa-barcode me-2"></i>Ver bines
+        </a>
+
+        <form method="POST"
+              action="{{ url_for('ups_finish_orden', id_unidad=unidad.id) }}"
+              onsubmit="return confirm('¿Finalizar ciclo UPS de la unidad #{{ unidad.id }}?');">
+          <button type="submit" class="btn btn-outline-success btn-lg">
+            <i class="fa-solid fa-flag-checkered me-2"></i>Finalizar ciclo
+          </button>
+        </form>
+
+      </div>
+
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if inicio_ciclo_utc %}
+<script>
+(function(){
+  const startIso = "{{ inicio_ciclo_utc }}";
+  const start    = new Date(startIso);
+  const timerEl  = document.getElementById('timer');
+
+  function fmt(n){ return n < 10 ? '0' + n : '' + n; }
+
+  function tick(){
+    const now = new Date();
+    const diffMs = now - start;
+    const totalSec = Math.max(0, Math.floor(diffMs / 1000));
+    const hh = Math.floor(totalSec / 3600);
+    const mm = Math.floor((totalSec % 3600) / 60);
+    const ss = totalSec % 60;
+
+    timerEl.textContent = `${fmt(hh)}:${fmt(mm)}:${fmt(ss)}`;
+  }
+
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+{% endif %}
+{% endblock %}

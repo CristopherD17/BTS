@@ -1,0 +1,275 @@
+{% extends 'layout.html' %}
+{% block title %}Historial de Temperatura - {{ area_nombre }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+      <h3 class="m-0 text-light">
+        <i class="fa-solid fa-clock-rotate-left me-2"></i>Historial de Temperatura - {{ area_nombre }}
+      </h3>
+      <div class="small text-secondary mt-1">
+        Actualización automática cada 3 segundos
+      </div>
+    </div>
+
+    <a class="btn btn-outline-light" href="{{ url_for('dashboard') }}">
+      <i class="fa-solid fa-arrow-left me-2"></i>Volver
+    </a>
+  </div>
+
+  <div class="d-flex justify-content-end mb-3">
+    <span class="badge bg-info text-dark">
+      <i class="fa-solid fa-rotate me-1"></i>Auto Update ON
+    </span>
+  </div>
+
+  <div id="historialTempEmpty" class="alert alert-secondary {% if registros and registros|length > 0 %}d-none{% endif %}">
+    No hay registros de temperatura para {{ area_nombre }}.
+  </div>
+
+  <div class="table-responsive {% if not registros or registros|length == 0 %}d-none{% endif %}" id="historialTempTableWrap">
+    <table class="table table-dark table-bordered table-hover align-middle">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Estado</th>
+          <th>Inicio</th>
+          <th>Fin</th>
+          <th>Duración total</th>
+          <th>Duración en vivo</th>
+          <th>Set Point</th>
+          <th>Tolerancia</th>
+          <th>Temp Inicio</th>
+          <th>Temp Actual</th>
+          <th>Temp Mín</th>
+          <th>Temp Máx</th>
+          <th>Máx Desviación</th>
+          <th>Tag PLC</th>
+        </tr>
+      </thead>
+      <tbody id="historialTempBody">
+        {% for r in registros %}
+        <tr>
+          <td>{{ r.id }}</td>
+          <td>
+            {% if r.estado == 'ACTIVA' %}
+              <span class="badge bg-danger">ACTIVA</span>
+            {% else %}
+              <span class="badge bg-success">CERRADA</span>
+            {% endif %}
+          </td>
+          <td>{{ r.fecha_inicio_local|smart_dt if r.fecha_inicio_local else '—' }}</td>
+          <td>{{ r.fecha_fin_local|smart_dt if r.fecha_fin_local else '—' }}</td>
+          <td class="text-info fw-bold"
+              data-total-duration="1"
+              data-duracion-s="{{ r.duracion_s if r.duracion_s is not none else '' }}">
+            —
+          </td>
+          <td class="text-info fw-bold"
+              data-live-duration="1"
+              data-estado="{{ r.estado }}"
+              data-inicio-utc="{{ r.inicio_utc if r.inicio_utc else '' }}"
+              data-duracion-s="{{ r.duracion_s if r.duracion_s is not none else '' }}">
+            —
+          </td>
+          <td>{{ (r.setpoint ~ ' °C') if r.setpoint is not none else '—' }}</td>
+          <td>{{ (r.tolerancia ~ ' °C') if r.tolerancia is not none else '—' }}</td>
+          <td>{{ (r.temp_inicio ~ ' °C') if r.temp_inicio is not none else '—' }}</td>
+          <td>{{ (r.temp_ultima ~ ' °C') if r.temp_ultima is not none else '—' }}</td>
+          <td>{{ (r.temp_min ~ ' °C') if r.temp_min is not none else '—' }}</td>
+          <td>{{ (r.temp_max ~ ' °C') if r.temp_max is not none else '—' }}</td>
+          <td>{{ (r.max_desviacion ~ ' °C') if r.max_desviacion is not none else '—' }}</td>
+          <td>{{ r.tag_plc or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const AUTO_REFRESH_MS = 3000;
+  const tbody = document.getElementById("historialTempBody");
+  const tableWrap = document.getElementById("historialTempTableWrap");
+  const emptyBox = document.getElementById("historialTempEmpty");
+  const areaSlug = {{ area_slug|tojson }};
+
+  function v(value) {
+    return (value === null || value === undefined || value === "") ? "—" : value;
+  }
+
+  function fmt(n) {
+    return n < 10 ? '0' + n : '' + n;
+  }
+
+  function fmtDuracionHMS(totalSec) {
+    totalSec = Math.max(0, Math.floor(totalSec || 0));
+    const hh = Math.floor(totalSec / 3600);
+    const mm = Math.floor((totalSec % 3600) / 60);
+    const ss = totalSec % 60;
+    return `${fmt(hh)}:${fmt(mm)}:${fmt(ss)}`;
+  }
+
+  function fmtTemperatura(value) {
+    return (value === null || value === undefined || value === "") ? "—" : `${value} °C`;
+  }
+
+  function badgeEstado(estado) {
+    if (estado === "ACTIVA") {
+      return '<span class="badge bg-danger">ACTIVA</span>';
+    }
+    return '<span class="badge bg-success">CERRADA</span>';
+  }
+
+  function fmtFecha(value) {
+    if (!value) return "—";
+
+    const parsed = new Date(value);
+    if (!isNaN(parsed.getTime())) {
+      return parsed.toLocaleString();
+    }
+
+    return value;
+  }
+
+  function buildRow(r) {
+    return `
+      <tr>
+        <td>${v(r.id)}</td>
+        <td>${badgeEstado(r.estado)}</td>
+        <td>${fmtFecha(r.fecha_inicio_local)}</td>
+        <td>${fmtFecha(r.fecha_fin_local)}</td>
+        <td class="text-info fw-bold"
+            data-total-duration="1"
+            data-duracion-s="${r.duracion_s ?? ''}">
+          —
+        </td>
+        <td class="text-info fw-bold"
+            data-live-duration="1"
+            data-estado="${v(r.estado)}"
+            data-inicio-utc="${(r.inicio_utc ?? '')}"
+            data-duracion-s="${r.duracion_s ?? ''}">
+          —
+        </td>
+        <td>${fmtTemperatura(r.setpoint)}</td>
+        <td>${fmtTemperatura(r.tolerancia)}</td>
+        <td>${fmtTemperatura(r.temp_inicio)}</td>
+        <td>${fmtTemperatura(r.temp_ultima)}</td>
+        <td>${fmtTemperatura(r.temp_min)}</td>
+        <td>${fmtTemperatura(r.temp_max)}</td>
+        <td>${fmtTemperatura(r.max_desviacion)}</td>
+        <td>${v(r.tag_plc)}</td>
+      </tr>
+    `;
+  }
+
+  function actualizarDuracionesTotales() {
+    const celdas = document.querySelectorAll('[data-total-duration="1"]');
+
+    celdas.forEach((cell) => {
+      const duracionS = cell.dataset.duracionS || "";
+
+      if (duracionS !== "") {
+        cell.textContent = fmtDuracionHMS(parseInt(duracionS, 10) || 0);
+      } else {
+        cell.textContent = "—";
+      }
+    });
+  }
+
+  function actualizarContadoresVivos() {
+    const celdas = document.querySelectorAll('[data-live-duration="1"]');
+
+    celdas.forEach((cell) => {
+      const estado = cell.dataset.estado || "";
+      const inicioUtc = cell.dataset.inicioUtc || "";
+      const duracionS = cell.dataset.duracionS || "";
+
+      if (estado === "ACTIVA" && inicioUtc) {
+        const inicio = new Date(inicioUtc);
+        if (!isNaN(inicio)) {
+          const ahora = new Date();
+          const totalSec = Math.max(0, Math.floor((ahora - inicio) / 1000));
+          cell.textContent = fmtDuracionHMS(totalSec);
+        } else {
+          cell.textContent = "—";
+        }
+      } else if (duracionS !== "") {
+        cell.textContent = fmtDuracionHMS(parseInt(duracionS, 10) || 0);
+      } else {
+        cell.textContent = "—";
+      }
+    });
+  }
+
+  async function syncTemperaturaActual() {
+    let statusUrl = null;
+
+    if (areaSlug === "holding_chamber") {
+      statusUrl = "{{ url_for('plc_holding_temp_status') }}";
+    } else if (areaSlug === "backpackaging") {
+      statusUrl = "{{ url_for('plc_backpackaging_temp_status') }}";
+    }
+
+    if (!statusUrl) return;
+
+    try {
+      await fetch(statusUrl, { cache: "no-store" });
+    } catch (e) {
+      console.log("Error sincronizando temperatura actual:", e);
+    }
+  }
+
+  async function actualizarTabla() {
+    try {
+      await syncTemperaturaActual();
+
+      const res = await fetch(`/temperatura/historial-json/${areaSlug}`, {
+        cache: "no-store"
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.ok) {
+        return;
+      }
+
+      const registros = data.registros || [];
+
+      if (registros.length === 0) {
+        if (tbody) tbody.innerHTML = "";
+        if (tableWrap) tableWrap.classList.add("d-none");
+        if (emptyBox) emptyBox.classList.remove("d-none");
+        return;
+      }
+
+      if (emptyBox) emptyBox.classList.add("d-none");
+      if (tableWrap) tableWrap.classList.remove("d-none");
+
+      if (tbody) {
+        tbody.innerHTML = registros.map(buildRow).join("");
+      }
+
+      actualizarDuracionesTotales();
+      actualizarContadoresVivos();
+
+    } catch (e) {
+      console.log("Error actualizando historial de temperatura:", e);
+    }
+  }
+
+  actualizarTabla();
+  actualizarDuracionesTotales();
+  actualizarContadoresVivos();
+
+  setInterval(actualizarTabla, AUTO_REFRESH_MS);
+  setInterval(actualizarContadoresVivos, 1000);
+})();
+</script>
+{% endblock %}

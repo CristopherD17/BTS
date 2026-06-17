@@ -1,0 +1,219 @@
+{% extends 'layout.html' %}
+{% block title %}Registrar LCVD (Multi-orden){% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h3 class="text-light m-0">
+        <i class="fa-solid fa-layer-group me-2"></i>
+        Registrar LCVD (Multi-orden)
+      </h3>
+      <div class="text-secondary small">
+        Puedes añadir varias órdenes para procesar en la misma corrida de LCVD.
+        <b>Máximo total: {{ max_bines }}</b> bines.
+      </div>
+    </div>
+
+    <div class="text-end">
+      <div class="badge bg-info text-dark fs-6">
+        Total bines: <span id="totalBines">0</span> / {{ max_bines }}
+      </div>
+      <div id="warnBines" class="small text-danger mt-1" style="display:none;">
+        La sumatoria supera {{ max_bines }} bines.
+      </div>
+    </div>
+  </div>
+
+  <form method="POST" class="card bg-dark text-light p-4 border border-secondary">
+
+    <div id="cardsWrap" class="d-flex flex-column gap-3">
+
+      <!-- CARD #1 -->
+      <div class="card bg-dark text-light border border-secondary lcvd-card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <div class="fw-bold">
+            <i class="fa-solid fa-file-lines me-2"></i>
+            Orden <span class="cardIndex">1</span>
+          </div>
+
+          <button type="button" class="btn btn-sm btn-outline-danger btnRemove" style="display:none;">
+            <i class="fa-solid fa-xmark me-1"></i> Quitar
+          </button>
+        </div>
+
+        <div class="card-body">
+          <div class="row g-3">
+
+            <!-- Lote -->
+            <div class="col-md-6">
+              <label class="form-label">Número de Lote</label>
+              <input type="text" name="numero_lote[]" class="form-control" required>
+            </div>
+
+            <!-- Orden -->
+            <div class="col-md-6">
+              <label class="form-label">Número de Orden</label>
+              <input type="text" name="numero_orden[]" class="form-control" required>
+            </div>
+
+            <!-- Turno -->
+            <div class="col-md-4">
+              <label class="form-label">Turno Laboral</label>
+              <select name="turno[]" class="form-select" required>
+                <option value="" disabled selected>Seleccione turno...</option>
+                <option value="Turno 1">Turno 1</option>
+                <option value="Turno 2">Turno 2</option>
+                <option value="Turno 3">Turno 3</option>
+              </select>
+            </div>
+
+            <!-- Familia -->
+            <div class="col-md-4">
+              <label class="form-label">Familia de Sutura</label>
+              <select name="familia[]" class="form-select" required>
+                <option value="" disabled selected>Seleccione la familia...</option>
+                <option value="Biosyn">Biosyn</option>
+                <option value="Caproysn">Caproysn</option>
+                <option value="Maxon">Maxon</option>
+                <option value="Polysorb">Polysorb</option>
+              </select>
+            </div>
+
+            <!-- Empaque -->
+            <div class="col-md-4">
+              <label class="form-label">Configuración de Empaque</label>
+              <select name="empaque[]" class="form-select" required>
+                <option value="" disabled selected>Seleccione el empaque...</option>
+                <option value="Single Pack">Single Pack</option>
+                <option value="Double Stack">Double Stack</option>
+                <option value="Wide Pack">Wide Pack</option>
+              </select>
+            </div>
+
+            <!-- Size -->
+            <div class="col-md-4">
+              <label class="form-label">Size</label>
+              <select name="size[]" class="form-select" required>
+                <option value="" disabled selected>Seleccione Size...</option>
+                {% for s in sizes %}
+                  <option value="{{ s }}">{{ s }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Bines -->
+            <div class="col-md-4">
+              <label class="form-label">Cantidad de Bines</label>
+              <input type="number" name="bines[]" class="form-control inpBines" min="0" required>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="mt-4 d-flex gap-2 flex-wrap">
+      <button type="button" id="btnAdd" class="btn btn-outline-info">
+        <i class="fa-solid fa-plus me-1"></i> Añadir Nuevo
+      </button>
+
+      <button type="submit" id="btnSubmit" class="btn btn-outline-success">
+        <i class="fa-solid fa-save me-1"></i> Guardar órdenes (LCVD)
+      </button>
+
+      <a href="{{ url_for('ver_paso', nombre_paso='LCVD') }}" class="btn btn-outline-light">
+        Cancelar
+      </a>
+    </div>
+
+    <div class="small text-secondary mt-3">
+      Nota: No podrás registrar nuevas órdenes de LCVD si hay un ciclo LCVD corriendo.
+    </div>
+
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  const maxBines = parseInt("{{ max_bines }}", 10);
+  const wrap = document.getElementById("cardsWrap");
+  const btnAdd = document.getElementById("btnAdd");
+  const totalEl = document.getElementById("totalBines");
+  const warnEl  = document.getElementById("warnBines");
+  const btnSubmit = document.getElementById("btnSubmit");
+
+  function recalc(){
+    let total = 0;
+    wrap.querySelectorAll(".inpBines").forEach(inp => {
+      const v = parseInt(inp.value || "0", 10);
+      if (!isNaN(v)) total += v;
+    });
+
+    totalEl.textContent = total;
+
+    const overflow = total > maxBines;
+    warnEl.style.display = overflow ? "block" : "none";
+    btnSubmit.disabled = overflow;
+  }
+
+  function renumber(){
+    wrap.querySelectorAll(".lcvd-card").forEach((card, idx) => {
+      const n = idx + 1;
+      card.querySelector(".cardIndex").textContent = n;
+
+      const btnRemove = card.querySelector(".btnRemove");
+      btnRemove.style.display = (wrap.querySelectorAll(".lcvd-card").length > 1) ? "inline-block" : "none";
+    });
+  }
+
+  function addCard(){
+    const first = wrap.querySelector(".lcvd-card");
+    const clone = first.cloneNode(true);
+
+    // limpiar valores
+    clone.querySelectorAll("input").forEach(i => i.value = "");
+    clone.querySelectorAll("select").forEach(s => s.selectedIndex = 0);
+
+    // bind remove
+    clone.querySelector(".btnRemove").addEventListener("click", () => {
+      clone.remove();
+      renumber();
+      recalc();
+    });
+
+    // bind recalc on bines
+    clone.querySelectorAll(".inpBines").forEach(inp => {
+      inp.addEventListener("input", recalc);
+    });
+
+    wrap.appendChild(clone);
+    renumber();
+    recalc();
+  }
+
+  // bind add
+  btnAdd.addEventListener("click", addCard);
+
+  // bind remove on first (solo se activa si hay >1)
+  wrap.querySelectorAll(".btnRemove").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      const card = e.target.closest(".lcvd-card");
+      card.remove();
+      renumber();
+      recalc();
+    });
+  });
+
+  // bind recalc on first
+  wrap.querySelectorAll(".inpBines").forEach(inp => inp.addEventListener("input", recalc));
+
+  renumber();
+  recalc();
+})();
+</script>
+{% endblock %}

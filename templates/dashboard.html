@@ -1,0 +1,669 @@
+{% extends 'layout.html' %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-3">
+    <div>
+      <h2 class="text-light m-0">{{ _("Welcome") }}, {{ nombre }}!</h2>
+    </div>
+  </div>
+
+  <h2 class="mb-4 text-center text-light">Backpackaging Traceability System</h2>
+
+  <div class="row justify-content-center">
+    {% for paso in pasos %}
+    <div class="col-10 col-sm-6 col-md-4 col-lg-3 mb-3">
+      <a href="{{ url_for('ver_paso', nombre_paso=paso) }}" class="btn btn-outline-light w-100 py-3 fs-5">
+        <i class="fas fa-box-open me-2"></i>
+        {{ PASO_LABELS.get(paso, paso) }}
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if lcvd_activos and lcvd_activos|length > 0 %}
+  <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
+    <h5 class="text-light m-0">
+      <i class="fa-solid fa-play me-2"></i>{{ _("lcvd_running") }}
+    </h5>
+    <span class="badge bg-success">{{ lcvd_activos|length }}</span>
+  </div>
+
+  <div class="row g-3">
+    {% for c in lcvd_activos %}
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+      <div class="card bg-dark text-light shadow h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <div class="fw-bold">{{ _("unit") }} #{{ c.id }}</div>
+              <div class="text-secondary small">
+                {{ _("lote") }} {{ c.numero_lote }} / {{ _("orden") }} {{ c.numero_orden }}
+              </div>
+            </div>
+            <span class="badge bg-warning text-dark">{{ _("En curso") }}</span>
+          </div>
+
+          <hr class="border-secondary">
+
+          <div class="small text-secondary">
+            {{ _("cycle_start") }}: {{ c.inicio|pretty_dt }}
+          </div>
+
+          <div class="mt-2 d-flex justify-content-between align-items-center">
+            <span id="timer-lcvd-{{ c.id }}" class="fw-bold text-info">00:00:00</span>
+            <a href="{{ url_for('lcvd_en_curso_unidad', id_unidad=c.id) }}" class="btn btn-outline-success btn-sm">
+              <i class="fa-solid fa-stopwatch me-1"></i>{{ _("view_cycle") }}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if ups_activos and ups_activos|length > 0 %}
+  <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
+    <h5 class="text-light m-0">
+      <i class="fa-solid fa-bolt me-2"></i>{{ _("ups_running") }}
+    </h5>
+    <span class="badge bg-success">{{ ups_activos|length }}</span>
+  </div>
+
+  <div class="row g-3">
+    {% for c in ups_activos %}
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+      <div class="card bg-dark text-light shadow h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <div class="fw-bold">{{ _("unit") }} #{{ c.id }}</div>
+              <div class="text-secondary small">
+                {{ _("lote") }} {{ c.numero_lote }} / {{ _("orden") }} {{ c.numero_orden }}
+              </div>
+            </div>
+            <span class="badge bg-warning text-dark">{{ _("En curso") }}</span>
+          </div>
+
+          <hr class="border-secondary">
+
+          <div class="small text-secondary">
+            {{ _("cycle_start") }}:
+            {% if c.inicio %}
+              {{ c.inicio|pretty_dt }}
+            {% else %}
+              —
+            {% endif %}
+          </div>
+
+          <div class="small text-secondary mt-1">
+            Bines procesados: {{ c.bins_finalizados }}/{{ c.total_bins }}
+          </div>
+
+          <div class="small text-warning mt-1">
+            Restantes: {{ c.bins_pendientes }}
+          </div>
+
+          <div class="mt-2 d-flex justify-content-between align-items-center">
+            <span id="timer-ups-{{ c.id }}" class="fw-bold text-info">
+              {% if c.inicio %}00:00:00{% else %}—{% endif %}
+            </span>
+            <a href="{{ url_for('ups_ready', id_unidad=c.id) }}" class="btn btn-outline-success btn-sm">
+              <i class="fa-solid fa-stopwatch me-1"></i>{{ _("view_cycle") }}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if aleacion_activos and aleacion_activos|length > 0 %}
+  <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
+    <h5 class="text-light m-0">
+      <i class="fa-solid fa-fire-flame-curved me-2"></i>{{ _("aleacion_running") }}
+    </h5>
+    <span class="badge bg-success">{{ aleacion_activos|length }}</span>
+  </div>
+
+  <div class="row g-3">
+    {% for c in aleacion_activos %}
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+      <div class="card bg-dark text-light shadow h-100 {% if c.prioridad_exposicion == 1 %}border border-info border-2{% endif %}">
+        <div class="card-body">
+
+          {% if c.prioridad_exposicion %}
+            <div class="text-center mb-2">
+              {% if c.prioridad_exposicion == 1 %}
+                <div class="small text-info fw-semibold">
+                  <i class="fa-solid fa-star me-1"></i>Prioridad 1
+                </div>
+              {% else %}
+                <div class="small text-info opacity-75">
+                  Prioridad {{ c.prioridad_exposicion }}
+                </div>
+              {% endif %}
+            </div>
+          {% endif %}
+
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <div class="fw-bold">{{ _("unit") }} #{{ c.id }}</div>
+              <div class="text-secondary small">
+                {{ _("lote") }} {{ c.numero_lote }} / {{ _("orden") }} {{ c.numero_orden }}
+              </div>
+            </div>
+            <span id="badge-estado-aleacion-{{ c.id }}" class="badge bg-warning text-dark">
+              {{ _("En curso") }}
+            </span>
+          </div>
+
+          <hr class="border-secondary">
+
+          <div class="small text-secondary">
+            {{ _("cycle_start") }}: {{ c.inicio|pretty_dt }}
+          </div>
+
+          <div id="alerta-aleacion-{{ c.id }}"
+              class="small text-warning fw-semibold mt-2 blink-warning"
+              style="display:none;">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i>{{ c.mensaje_proximo_vencer }}
+          </div>
+
+          <div id="exposure-exceeded-aleacion-{{ c.id }}"
+              class="small text-danger fw-semibold mt-2"
+              style="display:none;">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i>Exposure hours exceeded
+          </div>
+
+          <div id="exposure-warning-aleacion-{{ c.id }}"
+              class="small text-warning fw-semibold mt-2 blink-warning"
+              style="display:none;">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i>Unidad próximo a exceder horas de exposición
+          </div>
+
+          <div class="mt-2 d-flex justify-content-between align-items-center">
+            <span id="timer-aleacion-{{ c.id }}" class="fw-bold text-info">00:00:00</span>
+            <a href="{{ url_for('proceso_en_curso', id_unidad=c.id, paso='Aleacion Secundaria') }}"
+               class="btn btn-outline-success btn-sm">
+              <i class="fa-solid fa-stopwatch me-1"></i>{{ _("view_cycle") }}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if dry_cell_activos and dry_cell_activos|length > 0 %}
+  <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
+    <h5 class="text-light m-0">
+      <i class="fa-solid fa-temperature-high me-2"></i>{{ _("Dry Cell en curso") }}
+    </h5>
+    <span class="badge bg-success">{{ dry_cell_activos|length }}</span>
+  </div>
+
+  <div class="row g-3">
+    {% for c in dry_cell_activos %}
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+      <div class="card bg-dark text-light shadow h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <div class="fw-bold">{{ _("unit") }} #{{ c.id }}</div>
+              <div class="text-secondary small">
+                {{ _("Lote") }} {{ c.numero_lote }} / {{ _("Orden") }} {{ c.numero_orden }}
+              </div>
+            </div>
+            <span id="badge-estado-drycell-{{ c.id }}" class="badge bg-warning text-dark">
+              {{ _("En curso") }}
+            </span>
+          </div>
+
+          <hr class="border-secondary">
+
+          <div id="alerta-drycell-{{ c.id }}"
+              class="small text-warning fw-semibold mt-2 blink-warning"
+              style="display:none;">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i>{{ c.mensaje_proximo_vencer }}
+          </div>
+
+          <div class="mt-2 d-flex justify-content-between align-items-center">
+            <span id="timer-drycell-{{ c.id }}" class="fw-bold text-info">00:00:00</span>
+            <a href="{{ url_for('proceso_en_curso', id_unidad=c.id, paso='Dry Cell') }}"
+               class="btn btn-outline-success btn-sm">
+              <i class="fa-solid fa-stopwatch me-1"></i>{{ _("Ver ciclo") }}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if wip_lcvd_activos and wip_lcvd_activos|length > 0 %}
+  <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
+    <h5 class="text-light m-0">
+      <i class="fa-solid fa-boxes-stacked me-2"></i>{{ _("WIP LCVD en curso") }}
+    </h5>
+    <span class="badge bg-success">{{ wip_lcvd_activos|length }}</span>
+  </div>
+
+  <div class="row g-3">
+    {% for c in wip_lcvd_activos %}
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+      <div class="card bg-dark text-light shadow h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <div class="fw-bold">{{ _("Unit") }} #{{ c.id }}</div>
+              <div class="text-secondary small">
+                {{ _("Lote") }} {{ c.numero_lote }} / {{ _("Orden") }} {{ c.numero_orden }}
+              </div>
+            </div>
+            <span class="badge bg-warning text-dark">{{ _("En curso") }}</span>
+          </div>
+
+          <hr class="border-secondary">
+
+          <div class="small text-secondary">
+            {{ _("Inicio ciclo") }}: {{ c.inicio|pretty_dt }}
+          </div>
+
+          <div class="mt-2 d-flex justify-content-between align-items-center">
+            <span id="timer-wiplcvd-{{ c.id }}" class="fw-bold text-info">00:00:00</span>
+            <a href="{{ url_for('proceso_en_curso', id_unidad=c.id, paso=PASO_WIP_LCVD) }}" class="btn btn-outline-success btn-sm">
+              <i class="fa-solid fa-stopwatch me-1"></i>{{ _("Ver ciclo") }}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if holding_chamber_activos and holding_chamber_activos|length > 0 %}
+  <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
+    <h5 class="text-light m-0">
+      <i class="fa-solid fa-boxes-stacked me-2"></i>{{ _("Holding Chamber en curso") }}
+    </h5>
+    <span class="badge bg-success">{{ holding_chamber_activos|length }}</span>
+  </div>
+
+  <div class="row g-3">
+    {% for c in holding_chamber_activos %}
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+      <div class="card bg-dark text-light shadow h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <div class="fw-bold">{{ _("Unit") }} #{{ c.id }}</div>
+              <div class="text-secondary small">
+                {{ _("Lote") }} {{ c.numero_lote }} / {{ _("Orden") }} {{ c.numero_orden }}
+              </div>
+            </div>
+            <span id="badge-estado-holding-{{ c.id }}" class="badge bg-warning text-dark">
+              {{ _("En curso") }}
+            </span>
+          </div>
+
+          <hr class="border-secondary">
+
+          <div class="small text-secondary">
+            {{ _("Inicio ciclo") }}: {{ c.inicio|pretty_dt }}
+          </div>
+
+          <div id="alerta-holding-{{ c.id }}"
+              class="small text-warning fw-semibold mt-2 blink-warning"
+              style="display:none;">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i>{{ c.mensaje_proximo_vencer }}
+          </div>
+
+          <div class="mt-2 d-flex justify-content-between align-items-center">
+            <span id="timer-holding-{{ c.id }}" class="fw-bold text-info">00:00:00</span>
+            <a href="{{ url_for('proceso_en_curso', id_unidad=c.id, paso=PASO_HOLDING_CHAMBER) }}" class="btn btn-outline-success btn-sm">
+              <i class="fa-solid fa-stopwatch me-1"></i>{{ _("Ver ciclo") }}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div style="height: 140px;"></div>
+</div>
+
+<div id="backpackagingTempWrap"
+     class="position-fixed start-0 end-0 bottom-0 px-3 pb-3 d-none"
+     style="z-index: 1030; pointer-events: none;">
+  <div id="backpackagingTempPanel"
+       class="card bg-dark text-light border border-secondary shadow"
+       style="pointer-events: auto;">
+    <div class="card-body">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div class="d-flex justify-content-end mt-4 mb-2">
+          <a href="{{ url_for('historial_temperatura', area='backpackaging') }}"
+            class="btn btn-sm btn-outline-info">
+            <i class="fa-solid fa-clock-rotate-left me-2"></i>Ver historial de temperatura
+          </a>
+        </div>
+
+        <div>
+          <div class="fw-bold">
+            <i class="fa-solid fa-temperature-half me-2"></i>Alarma de Temperatura - Área de Backpackaging
+          </div>
+          <div id="backpackagingTempMsg" class="small text-secondary mt-1">Cargando temperatura...</div>
+        </div>
+
+        <div class="text-md-end small">
+          <div>Actual: <span id="backpackagingTempActual">—</span> °C</div>
+          <div>Set Point: <span id="backpackagingTempSetpoint">—</span> °C</div>
+          <div>Diferencia: <span id="backpackagingTempDiff">—</span> °C</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  body {
+    background-color: #222;
+    color: #fff;
+  }
+
+  .btn-outline-light:hover {
+    color: #222;
+    background-color: #fff;
+  }
+
+  .backpackaging-temp-destacada {
+    box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.35), 0 0 18px rgba(220, 53, 69, 0.25) !important;
+    animation: pulseBackpackaging 1.4s ease-in-out infinite;
+  }
+
+  @keyframes pulseBackpackaging {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.015); }
+    100% { transform: scale(1); }
+  }
+</style>
+{% endblock %}
+
+{% block scripts %}
+{% if (lcvd_activos and lcvd_activos|length>0)
+or (ups_activos and ups_activos|length>0)
+or (aleacion_activos and aleacion_activos|length>0)
+or (wip_lcvd_activos and wip_lcvd_activos|length>0)
+or (holding_chamber_activos and holding_chamber_activos|length>0)
+or (dry_cell_activos and dry_cell_activos|length>0) %}
+
+<script>
+  function fmt(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function fmtDuracion(totalSec) {
+    totalSec = Math.max(0, Math.floor(totalSec));
+
+    const dias = Math.floor(totalSec / 86400);
+    const resto = totalSec % 86400;
+
+    const hh = Math.floor(resto / 3600);
+    const mm = Math.floor((resto % 3600) / 60);
+    const ss = resto % 60;
+
+    if (dias > 0) {
+      return `${dias} día${dias !== 1 ? 's' : ''} ${fmt(hh)}:${fmt(mm)}:${fmt(ss)}`;
+    }
+
+    return `${fmt(hh)}:${fmt(mm)}:${fmt(ss)}`;
+  }
+
+  const timers = [
+    {% if lcvd_activos %}
+    {% for c in lcvd_activos %}
+    { prefix: "timer-lcvd-", id: {{ c.id }}, startIso: {{ c.inicio | tojson }} },
+    {% endfor %}
+    {% endif %}
+
+    {% if ups_activos %}
+    {% for c in ups_activos %}
+    {% if c.inicio %}
+    { prefix: "timer-ups-", id: {{ c.id }}, startIso: {{ c.inicio | tojson }} },
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+
+    {% if aleacion_activos %}
+    {% for c in aleacion_activos %}
+    {
+      prefix: "timer-aleacion-",
+      id: {{ c.id }},
+      startIso: {{ c.inicio | tojson }},
+      alertaId: "alerta-aleacion-{{ c.id }}",
+      badgeId: "badge-estado-aleacion-{{ c.id }}",
+      maxSegundosAlerta: {{ c.max_segundos_alerta if c.max_segundos_alerta is not none else 'null' }},
+      minSegundosAlerta: {{ c.min_segundos_alerta if c.min_segundos_alerta is not none else 'null' }},
+      umbralSegundosAlerta: {{ c.umbral_segundos_alerta if c.umbral_segundos_alerta is not none else 'null' }},
+      exposureBaseHoras: {{ c.horas_exposicion_recibidas if c.horas_exposicion_recibidas is not none else 0 }},
+      exposureMaxHoras: {{ c.exposicion_max_horas if c.exposicion_max_horas is not none else 'null' }},
+      exposureExceededId: "exposure-exceeded-aleacion-{{ c.id }}",
+      exposureWarningId: "exposure-warning-aleacion-{{ c.id }}"
+    },
+    {% endfor %}
+    {% endif %}
+
+    {% if dry_cell_activos %}
+    {% for c in dry_cell_activos %}
+    {
+      prefix: "timer-drycell-",
+      id: {{ c.id }},
+      startIso: {{ c.inicio | tojson }},
+      alertaId: "alerta-drycell-{{ c.id }}",
+      badgeId: "badge-estado-drycell-{{ c.id }}",
+      maxSegundosAlerta: {{ c.max_segundos_alerta if c.max_segundos_alerta is not none else 'null' }},
+      minSegundosAlerta: {{ c.min_segundos_alerta if c.min_segundos_alerta is not none else 'null' }},
+      umbralSegundosAlerta: {{ c.umbral_segundos_alerta if c.umbral_segundos_alerta is not none else 'null' }}
+    },
+    {% endfor %}
+    {% endif %}
+
+    {% if wip_lcvd_activos %}
+    {% for c in wip_lcvd_activos %}
+    { prefix: "timer-wiplcvd-", id: {{ c.id }}, startIso: {{ c.inicio | tojson }} },
+    {% endfor %}
+    {% endif %}
+
+    {% if holding_chamber_activos %}
+    {% for c in holding_chamber_activos %}
+    {
+      prefix: "timer-holding-",
+      id: {{ c.id }},
+      startIso: {{ c.inicio | tojson }},
+      alertaId: "alerta-holding-{{ c.id }}",
+      badgeId: "badge-estado-holding-{{ c.id }}",
+      maxSegundosAlerta: {{ c.max_segundos_alerta if c.max_segundos_alerta is not none else 'null' }},
+      umbralSegundosAlerta: {{ c.umbral_segundos_alerta if c.umbral_segundos_alerta is not none else 'null' }},
+      tipoSoloMaximo: true
+    },
+    {% endfor %}
+    {% endif %}
+  ];
+
+  const timersClean = timers.filter(Boolean);
+
+  timersClean.forEach((t) => {
+    const start = new Date(t.startIso);
+    const el = document.getElementById(`${t.prefix}${t.id}`);
+    if (!el || isNaN(start)) return;
+
+    const alertaEl = t.alertaId ? document.getElementById(t.alertaId) : null;
+
+    function tick() {
+      const now = new Date();
+      const totalSec = Math.max(0, Math.floor((now - start) / 1000));
+
+      el.textContent = fmtDuracion(totalSec);
+
+      if (t.badgeId) {
+        const badgeEl = document.getElementById(t.badgeId);
+
+        if (badgeEl) {
+          if (t.tipoSoloMaximo && t.maxSegundosAlerta !== null) {
+            if (totalSec <= t.maxSegundosAlerta) {
+              badgeEl.textContent = "En curso";
+              badgeEl.className = "badge bg-warning text-dark";
+            } else {
+              badgeEl.textContent = "Vencido";
+              badgeEl.className = "badge bg-danger";
+            }
+
+          } else if (t.prefix === "timer-drycell-" && t.minSegundosAlerta !== null) {
+            if (totalSec < t.minSegundosAlerta) {
+              badgeEl.textContent = "En curso";
+              badgeEl.className = "badge bg-warning text-dark";
+            } else {
+              badgeEl.textContent = "Listo";
+              badgeEl.className = "badge bg-success";
+            }
+
+          } else if (t.minSegundosAlerta !== null) {
+            if (t.maxSegundosAlerta !== null) {
+              if (totalSec < t.minSegundosAlerta) {
+                badgeEl.textContent = "En curso";
+                badgeEl.className = "badge bg-warning text-dark";
+              } else if (totalSec >= t.minSegundosAlerta && totalSec <= t.maxSegundosAlerta) {
+                badgeEl.textContent = "Listo";
+                badgeEl.className = "badge bg-success";
+              } else if (totalSec > t.maxSegundosAlerta) {
+                badgeEl.textContent = "Vencido";
+                badgeEl.className = "badge bg-danger";
+              }
+            } else {
+              if (totalSec < t.minSegundosAlerta) {
+                badgeEl.textContent = "En curso";
+                badgeEl.className = "badge bg-warning text-dark";
+              } else {
+                badgeEl.textContent = "Listo";
+                badgeEl.className = "badge bg-success";
+              }
+            }
+          }
+        }
+      }
+
+      if (t.prefix === "timer-aleacion-") {
+        const exposureExceededEl = t.exposureExceededId ? document.getElementById(t.exposureExceededId) : null;
+        const exposureWarningEl = t.exposureWarningId ? document.getElementById(t.exposureWarningId) : null;
+
+        if (t.exposureMaxHoras !== null) {
+          const exposureAcumulada = parseFloat(t.exposureBaseHoras || 0) + (totalSec / 3600.0);
+          const exposureRestanteHoras = t.exposureMaxHoras - exposureAcumulada;
+
+          if (exposureExceededEl) {
+            exposureExceededEl.style.display = exposureAcumulada > t.exposureMaxHoras ? "" : "none";
+          }
+
+          if (exposureWarningEl) {
+            if (exposureAcumulada <= t.exposureMaxHoras && exposureRestanteHoras > 0 && exposureRestanteHoras <= 24) {
+              exposureWarningEl.style.display = "";
+            } else {
+              exposureWarningEl.style.display = "none";
+            }
+          }
+        }
+      }
+
+      if (alertaEl && t.maxSegundosAlerta !== null && t.umbralSegundosAlerta !== null) {
+        const restantes = t.maxSegundosAlerta - totalSec;
+
+        if (restantes > 0 && restantes <= t.umbralSegundosAlerta) {
+          alertaEl.style.display = "";
+        } else {
+          alertaEl.style.display = "none";
+        }
+      }
+    }
+
+    tick();
+    setInterval(tick, 1000);
+  });
+</script>
+{% endif %}
+
+<script>
+(function () {
+  const wrap = document.getElementById("backpackagingTempWrap");
+  const panel = document.getElementById("backpackagingTempPanel");
+  const msgEl = document.getElementById("backpackagingTempMsg");
+  const actualEl = document.getElementById("backpackagingTempActual");
+  const setpointEl = document.getElementById("backpackagingTempSetpoint");
+  const diffEl = document.getElementById("backpackagingTempDiff");
+
+  if (!wrap || !panel || !msgEl || !actualEl || !setpointEl || !diffEl) return;
+
+  async function actualizarBackpackagingTemp() {
+    try {
+      const res = await fetch("{{ url_for('plc_backpackaging_temp_status') }}", {
+        cache: "no-store"
+      });
+
+      const data = await res.json();
+
+      wrap.classList.remove("d-none");
+      panel.classList.remove(
+        "border-secondary",
+        "border-success",
+        "border-danger",
+        "backpackaging-temp-destacada"
+      );
+
+      if (!res.ok || !data.ok) {
+        panel.classList.add("border-secondary");
+        msgEl.textContent = data.msg || "No se pudo leer la temperatura del Área de Backpackaging.";
+        actualEl.textContent = "—";
+        setpointEl.textContent = data.setpoint ?? "—";
+        diffEl.textContent = "—";
+        return;
+      }
+
+      actualEl.textContent = data.temp_actual ?? "—";
+      setpointEl.textContent = data.setpoint ?? "—";
+      diffEl.textContent = data.diff ?? "—";
+
+      if (data.alarm) {
+        panel.classList.add("border-danger", "backpackaging-temp-destacada");
+        msgEl.textContent = `ALARMA: la temperatura está fuera de rango. ${data.msg}`;
+      } else {
+        panel.classList.add("border-success");
+        msgEl.textContent = "Temperatura del Área de Backpackaging dentro de rango.";
+      }
+
+    } catch (e) {
+      wrap.classList.remove("d-none");
+      panel.classList.remove(
+        "border-secondary",
+        "border-success",
+        "border-danger",
+        "backpackaging-temp-destacada"
+      );
+      panel.classList.add("border-secondary");
+      msgEl.textContent = "Error de red o del servidor al consultar la temperatura del Área de Backpackaging.";
+      actualEl.textContent = "—";
+      diffEl.textContent = "—";
+    }
+  }
+
+  actualizarBackpackagingTemp();
+  setInterval(actualizarBackpackagingTemp, 3000);
+})();
+</script>
+{% endblock %}

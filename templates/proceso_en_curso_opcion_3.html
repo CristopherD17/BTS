@@ -1,0 +1,302 @@
+{% extends 'layout.html' %}
+{% block title %}{{ paso }} en curso{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h3 class="m-0 text-light">
+        <i class="fa-solid fa-industry me-2"></i>
+        {{ paso }} – Unidad #{{ unidad.id }}
+      </h3>
+      <div class="text-secondary small">Monitoreo del proceso en tiempo real</div>
+    </div>
+
+    <div class="d-flex gap-2 flex-wrap">
+      {% if unidad.cantidad_bines %}
+        <span class="badge bg-info fs-6 align-self-center">
+          {{ bines|length }}/{{ unidad.cantidad_bines }} Bines
+        </span>
+      {% endif %}
+      <a class="btn btn-outline-light" href="{{ url_for('ver_paso', nombre_paso=paso_interno) }}">
+        <i class="fa-solid fa-arrow-left me-2"></i>Volver
+      </a>
+    </div>
+  </div>
+
+  <div class="card bg-dark text-light border border-secondary shadow mb-3">
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-12 col-lg-8">
+          <div class="row g-3">
+            <div class="col-6 col-md-3">
+              <div class="small text-secondary">Lote</div>
+              <div class="fw-semibold">{{ unidad.numero_lote }}</div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="small text-secondary">Orden</div>
+              <div class="fw-semibold">{{ unidad.numero_orden }}</div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="small text-secondary">Estado</div>
+              {% if inicio_ciclo_utc %}
+                <span id="badge-estado-tiempo" class="badge {{ estado_tiempo.clase }} fs-6">{{ estado_tiempo.texto }}</span>
+              {% else %}
+                <span class="badge bg-secondary fs-6">Listo para iniciar</span>
+              {% endif %}
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="small text-secondary">Bines</div>
+              <div class="fw-semibold">
+                {% if unidad.cantidad_bines %}
+                  {{ bines|length }}/{{ unidad.cantidad_bines }}
+                {% else %}
+                  —
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 col-lg-4 text-lg-end">
+          <div class="small text-secondary">Inicio ciclo</div>
+          <div class="fw-semibold">{{ inicio_ciclo_utc|pretty_dt if inicio_ciclo_utc else '—' }}</div>
+        </div>
+      </div>
+
+      {% if inicio_ciclo_utc %}
+      <div id="alerta-proximo-vencer" class="alert alert-warning mt-3 mb-0 blink-warning" style="display:none;">
+        <i class="fa-solid fa-triangle-exclamation me-2"></i><strong>Unidad próximo a vencer</strong>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if not inicio_ciclo_utc %}
+    <div class="alert alert-info shadow-sm">
+      <i class="fa-solid fa-circle-info me-2"></i>
+      Este proceso aún no tiene ciclo activo.
+    </div>
+  {% else %}
+    <div class="row g-3">
+
+      <div class="col-12 col-xl-7">
+        <div class="card bg-dark text-light border border-secondary shadow h-100">
+          <div class="card-body">
+            <div class="small text-secondary">Tiempo total acumulado</div>
+            <div id="timer" class="display-3 fw-bold text-info mb-4">00:00:00</div>
+
+            {% if paso_interno == PASO_ALEACION %}
+            <div class="border-start border-4 border-info ps-3 mb-4">
+              <div class="fw-semibold text-info mb-3">Timeline de Aireación</div>
+
+              <div class="mb-3">
+                <div class="small text-secondary">Inicio Aireación Primaria</div>
+                <div class="fw-semibold">
+                  {{ unidad.inicio_aireacion_primaria|smart_dt if unidad.inicio_aireacion_primaria else '—' }}
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <div class="small text-secondary">Inicio Aireación Secundaria</div>
+                <div class="fw-semibold">
+                  {{ inicio_secundaria_local|smart_dt if inicio_secundaria_local else '—' }}
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <div class="small text-secondary">Tiempo mínimo en aireación restante</div>
+                <div id="tiempo-minimo-restante" class="fw-semibold text-warning">00:00:00</div>
+                <div id="unidad-lista-drycell" class="fw-semibold text-success mt-1" style="display:none;">
+                  Unidad lista para avanzar a Dry Cell
+                </div>
+              </div>
+
+              <div>
+                <div class="small text-secondary">Fecha y hora límite</div>
+                <div id="fecha-hora-limite" class="fw-semibold text-danger">—</div>
+              </div>
+            </div>
+            {% endif %}
+
+            {% if paso_interno == PASO_HOLDING_CHAMBER %}
+            <div class="border-start border-4 border-info ps-3">
+              <div class="fw-semibold text-info mb-2">Datos de Holding Chamber</div>
+              <div class="small text-secondary">Temperatura de Inicio</div>
+              <div class="fw-semibold">
+                {{ unidad.temperatura_inicio_holding if unidad.temperatura_inicio_holding is not none else '—' }}
+              </div>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-xl-5">
+        <div class="card bg-dark text-light border border-secondary shadow h-100">
+          <div class="card-body">
+            <div class="fw-semibold text-info mb-3">
+              <i class="fa-solid fa-boxes-stacked me-2"></i>Bines ejecutándose
+            </div>
+
+            {% if bines and bines|length > 0 %}
+              <div class="d-grid gap-2">
+                {% for code in bines %}
+                  <div class="border border-info rounded px-3 py-2">
+                    <span class="fw-semibold">{{ code }}</span>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="alert alert-secondary mb-0">
+                No hay bines asignados a esta unidad en este paso.
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12">
+        <div class="card bg-dark text-light border border-secondary shadow">
+          <div class="card-body">
+            <div class="fw-semibold text-warning mb-3">
+              <i class="fa-solid fa-sliders me-2"></i>Acciones del proceso
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+              <form method="POST" action="{{ url_for('proceso_pause', id_unidad=unidad.id, paso=paso_interno) }}">
+                <button type="submit" class="btn btn-outline-warning btn-lg"><i class="fa-solid fa-pause me-2"></i>Pausar</button>
+              </form>
+
+              <form method="POST" action="{{ url_for('proceso_resume', id_unidad=unidad.id, paso=paso_interno) }}">
+                <button type="submit" class="btn btn-outline-info btn-lg"><i class="fa-solid fa-play me-2"></i>Reanudar</button>
+              </form>
+
+              <form method="POST"
+                    action="{{ url_for('proceso_abort', id_unidad=unidad.id, paso=paso_interno) }}"
+                    onsubmit="return confirm('¿Abortar el ciclo de la unidad #{{ unidad.id }} en {{ paso }}?');">
+                <button type="submit" class="btn btn-outline-danger btn-lg"><i class="fa-solid fa-ban me-2"></i>Abortar</button>
+              </form>
+
+              <form method="POST"
+                    action="{{ url_for('proceso_finish', id_unidad=unidad.id, paso=paso_interno) }}"
+                    class="d-flex flex-column gap-2 ms-auto"
+                    style="min-width: 320px;">
+
+                {% if paso_interno == PASO_HOLDING_CHAMBER %}
+                <div>
+                  <label class="form-label">Temperatura Final de Holding Chamber</label>
+                  <input type="number" name="temperatura_fin_holding" class="form-control" step="0.1" placeholder="Ej. 46.2" required>
+                </div>
+                {% endif %}
+
+                <button type="submit" class="btn btn-outline-success btn-lg">
+                  <i class="fa-solid fa-flag-checkered me-2"></i>Finalizar ciclo
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if inicio_ciclo_utc %}
+<script>
+(function(){
+  const startIso = {{ inicio_ciclo_utc | tojson }};
+  const start = new Date(startIso);
+
+  const timerEl = document.getElementById('timer');
+  const badgeEstado = document.getElementById('badge-estado-tiempo');
+  const alertaEl = document.getElementById('alerta-proximo-vencer');
+  const tiempoMinimoRestanteEl = document.getElementById('tiempo-minimo-restante');
+  const unidadListaDryCellEl = document.getElementById('unidad-lista-drycell');
+  const fechaHoraLimiteEl = document.getElementById('fecha-hora-limite');
+
+  const minSegundos = {{ estado_tiempo.min_segundos if estado_tiempo.min_segundos is not none else 'null' }};
+  const maxSegundos = {{ estado_tiempo.max_segundos if estado_tiempo.max_segundos is not none else 'null' }};
+  const umbralAlerta = {{ estado_tiempo.umbral_alerta_segundos if estado_tiempo.umbral_alerta_segundos is not none else 'null' }};
+  const aplicaAlerta = {{ 'true' if estado_tiempo.aplica_alerta else 'false' }};
+  const esHolding = {{ 'true' if paso_interno == PASO_HOLDING_CHAMBER else 'false' }};
+  const esAireacion = {{ 'true' if paso_interno == PASO_ALEACION else 'false' }};
+
+  function fmt(n){ return n < 10 ? '0'+n : ''+n; }
+  function fmtDuracion(totalSec) {
+    totalSec = Math.max(0, Math.floor(totalSec));
+    const dias = Math.floor(totalSec / 86400);
+    const resto = totalSec % 86400;
+    const hh = Math.floor(resto / 3600);
+    const mm = Math.floor((resto % 3600) / 60);
+    const ss = resto % 60;
+    if (dias > 0) return `${dias} día${dias !== 1 ? 's' : ''} ${fmt(hh)}:${fmt(mm)}:${fmt(ss)}`;
+    return `${fmt(hh)}:${fmt(mm)}:${fmt(ss)}`;
+  }
+  function fmtFechaLocal(dateObj) {
+    if (!(dateObj instanceof Date) || isNaN(dateObj)) return "—";
+    return `${dateObj.getFullYear()}-${fmt(dateObj.getMonth()+1)}-${fmt(dateObj.getDate())} ${fmt(dateObj.getHours())}:${fmt(dateObj.getMinutes())}:${fmt(dateObj.getSeconds())}`;
+  }
+
+  function tick(){
+    const now = new Date();
+    const totalSec = Math.max(0, Math.floor((now - start) / 1000));
+    timerEl.textContent = fmtDuracion(totalSec);
+
+    if (esAireacion && fechaHoraLimiteEl && maxSegundos !== null) {
+      fechaHoraLimiteEl.textContent = fmtFechaLocal(new Date(start.getTime() + (maxSegundos * 1000)));
+    }
+
+    if (esAireacion && minSegundos !== null) {
+      const restanteMin = minSegundos - totalSec;
+      if (restanteMin > 0) {
+        if (tiempoMinimoRestanteEl) {
+          tiempoMinimoRestanteEl.style.display = "";
+          tiempoMinimoRestanteEl.textContent = fmtDuracion(restanteMin);
+        }
+        if (unidadListaDryCellEl) unidadListaDryCellEl.style.display = "none";
+      } else {
+        if (tiempoMinimoRestanteEl) tiempoMinimoRestanteEl.style.display = "none";
+        if (unidadListaDryCellEl) unidadListaDryCellEl.style.display = "";
+      }
+    }
+
+    if (aplicaAlerta && badgeEstado) {
+      if (esHolding && maxSegundos !== null) {
+        badgeEstado.textContent = totalSec <= maxSegundos ? "En curso" : "Vencido";
+        badgeEstado.className = totalSec <= maxSegundos ? "badge bg-warning text-dark fs-6" : "badge bg-danger fs-6";
+      } else if (minSegundos !== null) {
+        if (maxSegundos !== null) {
+          if (totalSec < minSegundos) {
+            badgeEstado.textContent = "En curso";
+            badgeEstado.className = "badge bg-warning text-dark fs-6";
+          } else if (totalSec <= maxSegundos) {
+            badgeEstado.textContent = "Listo";
+            badgeEstado.className = "badge bg-success fs-6";
+          } else {
+            badgeEstado.textContent = "Vencido";
+            badgeEstado.className = "badge bg-danger fs-6";
+          }
+        } else {
+          badgeEstado.textContent = totalSec < minSegundos ? "En curso" : "Listo";
+          badgeEstado.className = totalSec < minSegundos ? "badge bg-warning text-dark fs-6" : "badge bg-success fs-6";
+        }
+      }
+
+      if (alertaEl && umbralAlerta !== null && maxSegundos !== null) {
+        const restantes = maxSegundos - totalSec;
+        alertaEl.style.display = (restantes > 0 && restantes <= umbralAlerta) ? "" : "none";
+      }
+    }
+  }
+
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+{% endif %}
+{% endblock %}
